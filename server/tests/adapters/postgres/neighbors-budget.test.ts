@@ -27,11 +27,11 @@ type Row = Record<string, unknown>;
 const ROOT_ID = "4f2d8a31-0000-4000-8000-000000000001";
 
 /** One joined relation+neighbour row as the page queries select it. */
-function neighborDbRow(id: string): Row {
+function neighborDbRow(id: string, relationProps: Row = {}): Row {
   return {
     relation_id: `9f2d8a31-0000-4000-8000-0000000000${id}`,
     relation_type_key: "works_for",
-    relation_props: {},
+    relation_props: relationProps,
     relation_created_at: new Date("2026-01-01T00:00:00Z"),
     relation_updated_at: new Date("2026-01-01T00:00:00Z"),
     id: `4f2d8a31-0000-4000-8000-0000000000${id}`,
@@ -80,11 +80,11 @@ describe("direction budget", () => {
     expect(fakeDb.queries[0]?.sql).toBe("BEGIN");
     expect(fakeDb.queries.at(-1)?.sql).toBe("COMMIT");
     expect(results).toHaveLength(2);
-    expect(results.every((r) => (r.relation as Row).direction === "outgoing")).toBe(true);
+    expect(results.every((r) => r.direction === "outgoing")).toBe(true);
   });
 
   it("`both` hands only the remainder of the budget to incoming edges", async () => {
-    queueRelationSelects([[neighborDbRow("02")], [neighborDbRow("04")]]);
+    queueRelationSelects([[neighborDbRow("02", { direction: "north" })], [neighborDbRow("04")]]);
 
     const results = await store.getNeighbors(ROOT_ID, "both", null, 5, {});
 
@@ -92,10 +92,12 @@ describe("direction budget", () => {
     expect(selects).toHaveLength(2);
     // The second query's bound limit is the remainder: 5 - 1 = 4.
     expect(selects[1]!.params?.at(-1)).toBe(4);
-    expect(results.map((r) => (r.relation as Row).direction)).toEqual([
+    expect(results.map((r) => r.direction)).toEqual([
       "outgoing",
       "incoming",
     ]);
+    expect(results[0]!.relation).toHaveProperty("direction", "north");
+    expect(results[1]!.relation).not.toHaveProperty("direction");
   });
 
   it("a single-direction call is one statement on door one — no transaction", async () => {
@@ -106,7 +108,7 @@ describe("direction budget", () => {
     expect(fakeDb.queries).toHaveLength(1);
     expect(fakeDb.queries[0]?.sql).not.toBe("BEGIN");
     expect(results).toHaveLength(1);
-    expect((results[0]!.relation as Row).direction).toBe("incoming");
+    expect(results[0]!.direction).toBe("incoming");
   });
 
   it("an off-format root id answers the empty list without touching the database", async () => {

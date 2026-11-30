@@ -68,6 +68,13 @@ import type { IndexContentSize } from "./searchPipeline.js";
 /** A raw store row: one entity, relation, or schema object as a plain map. */
 export type Row = Record<string, unknown>;
 
+/** Direction is traversal metadata. The relation carries its own stored properties. */
+export interface NeighborEntry {
+  relation: Row;
+  entity: Row;
+  direction: "outgoing" | "incoming";
+}
+
 /** The closed comparison-operator vocabulary; a bare filter key means
  * `eq`. `ne` holds only where the property exists and differs — a missing
  * value never matches, as under every other comparison. */
@@ -897,7 +904,7 @@ export interface RuntimeStore {
     relationTypeKeys: string[] | null,
     limit: number,
     propertyDefsByType: Record<string, Record<string, PropertyDef>>,
-  ): Promise<Row[]>;
+  ): Promise<NeighborEntry[]>;
 
   // ------------------------------------------------------------------
   // Hierarchy

@@ -8,10 +8,12 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { NeighborEntry } from "../../src/core/ports.js";
 import { invalidateLoadedSchemaCache } from "../../src/runtime/schemaCache.js";
 import {
   NOW,
   createMockRuntimeStore,
+  makeDirectionPropertySchema,
   makeEntity,
   makeFullSchema,
   makeScopedSchema,
@@ -48,19 +50,19 @@ type Row = Record<string, unknown>;
 /** Build a raw neighbour entry as returned by the store's getNeighbors. */
 function makeNeighbor(options: {
   relationTypeKey: string;
-  direction: string;
+  direction: NeighborEntry["direction"];
   neighborEntityTypeKey: string;
   neighborId: string;
   relationProps?: Row;
   entityProps?: Row;
-}): Row {
+}): NeighborEntry {
   return {
+    direction: options.direction,
     relation: {
       _id: `rel-${options.neighborId}`,
       _relationTypeKey: options.relationTypeKey,
       _createdAt: NOW,
       _updatedAt: NOW,
-      direction: options.direction,
       ...options.relationProps,
     },
     entity: {
@@ -74,6 +76,35 @@ function makeNeighbor(options: {
 }
 
 describe("scope filtering", () => {
+  it.each(["visible", "hidden", "undefined"] as const)(
+    "reports traversal orientation when a stored direction property is %s",
+    async (scope) => {
+      holder.store.getFullSchemaWithLensInclusions.mockResolvedValue(makeDirectionPropertySchema(scope));
+      for (const direction of ["outgoing", "incoming"] as const) {
+        const rootType = direction === "outgoing" ? "person" : "company";
+        const farType = direction === "outgoing" ? "company" : "person";
+        holder.store.getEntity.mockResolvedValue(makeEntity({ name: "Root" }, rootType, "root"));
+        holder.store.getNeighbors.mockResolvedValue([makeNeighbor({
+          direction,
+          relationTypeKey: "works_for",
+          neighborEntityTypeKey: farType,
+          neighborId: "far",
+          relationProps: { direction: "north", role: "Engineer" },
+        })]);
+
+        const res = await app.inject({
+          method: "GET",
+          url: `/api/ontologies/test_ont/runtime/lenses/hr_view/entities/${rootType}/root/neighbors?direction=${direction}&relationFields=role`,
+        });
+
+        expect(res.statusCode).toBe(200);
+        const [neighbor] = res.json().neighbors;
+        expect(Object.keys(neighbor).sort()).toEqual(["entity", "relation"]);
+        expect(neighbor.relation).toEqual({ _id: "rel-far", _relationTypeKey: "works_for", direction, role: "Engineer" });
+      }
+    },
+  );
+
   it("drops relations whose type the lens does not expose, with their neighbour", async () => {
     holder.store.getFullSchemaWithLensInclusions.mockResolvedValue(makeScopedSchema());
     holder.store.getEntity.mockResolvedValue(
@@ -157,7 +188,7 @@ describe("scope filtering", () => {
         direction: "outgoing",
         neighborEntityTypeKey: "company",
         neighborId: "ent-2",
-        relationProps: { role: "Engineer", since: "2024-01-15" },
+        relationProps: { role: "Engineer", since: "2024-01-15", direction: "north" },
         entityProps: { name: "Acme" },
       }),
     ]);
@@ -347,7 +378,7 @@ describe("addressing", () => {
     holder.store.getNeighbors.mockImplementation(
       async (_id: string, _direction: string, keys: string[] | null, limit: number) =>
         stored
-          .filter((n) => keys === null || keys.includes((n.relation as Row)._relationTypeKey as string))
+          .filter((n) => keys === null || keys.includes(n.relation._relationTypeKey as string))
           .slice(0, limit),
     );
 

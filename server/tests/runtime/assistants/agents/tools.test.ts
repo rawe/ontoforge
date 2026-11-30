@@ -305,7 +305,7 @@ describe("get_neighbors and the size rule", () => {
     store.getEntity.mockResolvedValue(makeEntity({ name: "Alice" }, "person", "p1"));
     store.getNeighbors.mockImplementation(async (_id: string, direction: string) => direction === "outgoing"
       ? [{
-          relation: { ...makeRelation(wide("rel"), { relationId: "r1" }), direction },
+          direction, relation: makeRelation(wide("rel"), { relationId: "r1" }),
           entity: makeEntity({ name: "Acme", ...wide("extra") }, "company", "c1"),
         }]
       : []);
@@ -338,7 +338,7 @@ describe("get_neighbors and the size rule", () => {
     const documents = Object.fromEntries(Array.from({ length: 1_000 }, (_, i) => [`doc_${i}`, `text ${i}`]));
     store.getEntity.mockResolvedValue(makeEntity({ name: "Alice" }, "person", "p1"));
     store.getNeighbors.mockImplementation(async (_id: string, direction: string) => direction === "outgoing"
-      ? [{ relation: { ...makeRelation({}, { relationId: "r1" }), direction }, entity: makeEntity({ name: "Acme", ...documents }, "company", "c1") }]
+      ? [{ direction, relation: makeRelation({}, { relationId: "r1" }), entity: makeEntity({ name: "Acme", ...documents }, "company", "c1") }]
       : []);
     const events: Row[] = [];
     setAiModel(new FakeToolCallingModel([toolCallMessage("get_neighbors", { entity_type_key: "person", entity_id: "p1" }), new AIMessage("done")]));
@@ -362,7 +362,7 @@ describe("get_neighbors and the size rule", () => {
     invalidateLoadedSchemaCache();
     store.getEntity.mockResolvedValue(makeEntity({ name: "Alice" }, "person", "p1"));
     store.getNeighbors.mockImplementation(async (_id: string, direction: string) => direction === "outgoing"
-      ? [{ relation: { ...makeRelation({}, { relationId: "r1" }), direction }, entity: makeEntity({ name: "Acme", extra_0: "i".repeat(15_000) }, "company", "c1") }]
+      ? [{ direction, relation: makeRelation({}, { relationId: "r1" }), entity: makeEntity({ name: "Acme", extra_0: "i".repeat(15_000) }, "company", "c1") }]
       : []);
 
     const result = await call("get_neighbors", { entity_type_key: "person", entity_id: "p1" });
@@ -378,7 +378,7 @@ describe("get_neighbors and the size rule", () => {
     invalidateLoadedSchemaCache();
     store.getEntity.mockResolvedValue(makeEntity({ name: "Alice" }, "person", "p1"));
     const neighbourOf = (length: number) => ({
-      relation: { ...makeRelation({}, { relationId: "r1" }), direction: "outgoing" },
+      direction: "outgoing", relation: makeRelation({}, { relationId: "r1" }),
       entity: makeEntity({ name: "Acme", extra_0: "i".repeat(length) }, "company", "c1"),
     });
     // Every length around the one where the neighbour stops fitting whole, and a few far from it.
@@ -411,7 +411,7 @@ describe("get_neighbors and the size rule", () => {
     invalidateLoadedSchemaCache();
     store.getEntity.mockResolvedValue(makeEntity({ name: "Alice" }, "person", "p1"));
     store.getNeighbors.mockImplementation(async (_id: string, direction: string) => direction === "outgoing"
-      ? [{ relation: { ...makeRelation({}, { relationId: "r1" }), direction }, entity: makeEntity({ name: "Acme", extra_0: "i".repeat(40_000) }, "company", "c1") }]
+      ? [{ direction, relation: makeRelation({}, { relationId: "r1" }), entity: makeEntity({ name: "Acme", extra_0: "i".repeat(40_000) }, "company", "c1") }]
       : []);
 
     const result = await call("get_neighbors", { entity_type_key: "person", entity_id: "p1" });
@@ -434,7 +434,7 @@ describe("get_neighbors and the size rule", () => {
     store.getEntity.mockResolvedValue(structuredClone(acme));
     store.listEntities.mockResolvedValue([[structuredClone(acme)], 1]);
     store.getNeighbors.mockImplementation(async (_id: string, direction: string) => direction === "incoming"
-      ? [{ relation: { ...makeRelation({}, { relationId: "r1" }), direction }, entity: makeEntity({ name: "Alice" }, "person", "p1") }]
+      ? [{ direction, relation: makeRelation({}, { relationId: "r1" }), entity: makeEntity({ name: "Alice" }, "person", "p1") }]
       : []);
 
     const read = await call("get_entity", { entity_type_key: "company", entity_id: "c1" });
@@ -455,7 +455,7 @@ describe("get_neighbors and the size rule", () => {
     invalidateLoadedSchemaCache();
     store.getEntity.mockResolvedValue(makeEntity({ name: "Alice" }, "person", "p1"));
     const neighbour = (id: string, length: number) => ({
-      relation: { ...makeRelation({}, { relationId: `r-${id}` }), direction: "outgoing" },
+      direction: "outgoing", relation: makeRelation({}, { relationId: `r-${id}` }),
       entity: makeEntity({ name: id, extra_0: "i".repeat(length) }, "company", id),
     });
     store.getNeighbors.mockImplementation(async (_id: string, direction: string) => direction === "outgoing"
@@ -528,7 +528,7 @@ describe("get_neighbors and the size rule", () => {
   it("cuts a long value of the entity to leave room for its neighbours, and says where more of it is", async () => {
     store.getEntity.mockResolvedValue(makeEntity({ name: "Alice", email: "e".repeat(15_000) }, "person", "p1"));
     store.getNeighbors.mockImplementation(async (_id: string, direction: string) => direction === "outgoing"
-      ? [{ relation: { ...makeRelation({}, { relationId: "r1" }), direction }, entity: makeEntity({ name: "Acme" }, "company", "c1") }]
+      ? [{ direction, relation: makeRelation({}, { relationId: "r1" }), entity: makeEntity({ name: "Acme" }, "company", "c1") }]
       : []);
 
     const result = await call("get_neighbors", { entity_type_key: "person", entity_id: "p1" });
@@ -626,7 +626,7 @@ describe("get_document", () => {
 
 describe("get_neighbors", () => {
   const neighbour = (id: string, direction: string, entity: Row = makeEntity({ name: id }, "company", id)) => ({
-    relation: { ...makeRelation({}, { relationId: `r-${id}` }), direction },
+    direction, relation: makeRelation({}, { relationId: `r-${id}` }),
     entity,
   });
 

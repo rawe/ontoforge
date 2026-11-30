@@ -47,6 +47,7 @@ import { AskDock, type Answer } from './AskDock'
 import { CanvasToolbar, SelectionBar, type TypeFilterEntry } from './CanvasToolbar'
 import { ConnectDialog, type ConnectPair } from './ConnectDialog'
 import { EdgePopover } from './EdgePopover'
+import { routeEdges, type Box } from './edgeRouting'
 import { EntityNode } from './EntityNode'
 import { NodePanel } from './NodePanel'
 import { RelationEdge } from './RelationEdge'
@@ -625,29 +626,40 @@ function ExplorerCanvasInner({ ontologyKey, lensKey, schema }: ExplorerCanvasPro
   )
 
   const rfEdges = useMemo(() => {
-    if (hiddenTypes.size === 0 && highlighted === null && parentRelationKeys.size === 0) {
-      return ws.edges
-    }
     const hiddenIds = new Set(
       ws.nodes
         .filter((n) => hiddenTypes.has(n.data.entity._entityTypeKey))
         .map((n) => n.id),
     )
-    return ws.edges.map((e) => {
+    const shown = ws.edges.map((e) => {
       const parent = parentRelationKeys.has(e.data!.relation._relationTypeKey)
       const hidden =
         hiddenIds.has(e.source) || hiddenIds.has(e.target) || (hierarchyOnly && !parent)
+      return { e, parent, hidden }
+    })
+    // Routes follow the cards' current boxes, so they are recomputed while a card is dragged.
+    const boxes = new Map<string, Box>(
+      ws.nodes
+        .filter((n) => !hiddenIds.has(n.id))
+        .map((n) => [
+          n.id,
+          { ...n.position, w: n.measured?.width ?? NODE_WIDTH, h: n.measured?.height ?? NODE_HEIGHT },
+        ]),
+    )
+    const routeInput = shown
+      .filter((x) => !x.hidden)
+      .map(({ e }) => ({ id: e.id, source: e.source, target: e.target, label: e.data!.relation._relationTypeKey }))
+    const routes = routeEdges(routeInput, boxes)
+    return shown.map(({ e, parent, hidden }) => {
       const emphasised = highlighted !== null && (e.source === highlighted || e.target === highlighted)
-      if (!hidden && !emphasised && !parent) return e
       return {
         ...e,
         ...(hidden && { hidden: true }),
+        data: { ...e.data!, route: routes.get(e.id), parent, emphasised },
         ...(parent && {
-          data: { ...e.data!, parent: true },
           markerEnd: { type: MarkerType.ArrowClosed, width: 15, height: 15, color: PARENT_COLOR },
         }),
         ...(emphasised && {
-          data: { ...e.data!, emphasised: true },
           markerEnd: { type: MarkerType.ArrowClosed, width: 15, height: 15, color: 'var(--primary)' },
         }),
       }

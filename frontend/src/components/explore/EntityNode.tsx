@@ -8,13 +8,14 @@ import { cn } from '@/lib/utils'
 import { NODE_WIDTH, type EntityFlowNode } from './workingSet'
 
 const handleClass =
-  'size-2.5! rounded-full! border-2! border-background! bg-muted-foreground/60! opacity-40 transition-opacity group-hover:opacity-100'
+  'size-2.5! rounded-full! border-2! border-background! bg-muted-foreground/60! opacity-0 transition-opacity group-hover:opacity-100'
 
 /**
  * Canvas entity card: type-colored left border + dot, display label, type
  * name, document/pin indicators, a selected ring and the evidence sidebar's
  * selection ring while an assistant's answer highlights it. Left handle receives connections,
- * right handle starts them (drag-connect). A `flashedAt` bump in data renders
+ * right handle starts them (drag-connect); both show on hover only, since edges
+ * attach to whichever side faces the other card. A `flashedAt` bump in data renders
  * a one-shot ring flash ("already on canvas").
  */
 function EntityNodeInner({ data, selected }: NodeProps<EntityFlowNode>) {

@@ -30,6 +30,7 @@ import type {
   SchemaRelationType,
 } from '@/api/types'
 import { readJson, storageKeys, writeJson } from '@/lib/storage'
+import type { Route } from './edgeRouting'
 
 export const NODE_WIDTH = 216
 export const NODE_HEIGHT = 58
@@ -58,6 +59,8 @@ export interface RelationEdgeData extends Record<string, unknown> {
   emphasised?: boolean
   /** A parent relation: drawn violet. Derived for rendering, never stored. */
   parent?: boolean
+  /** Path and label point between the two cards' facing sides. Derived for rendering, never stored. */
+  route?: Route
 }
 
 export type EntityFlowNode = Node<EntityNodeData, 'entity'>

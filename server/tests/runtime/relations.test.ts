@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { invalidateLoadedSchemaCache } from "../../src/runtime/schemaCache.js";
 import {
   createMockRuntimeStore,
+  makeDirectionPropertySchema,
   makeEntity,
   makeFullSchema,
   makeRelation,
@@ -140,6 +141,36 @@ describe("create relation", () => {
     expect(res.json().error.code).toBe("VALIDATION_ERROR");
     expect(res.json().error.details.fields.fromEntityId).toBe("Give exactly one of fromEntityId and fromEntityIdentity");
   });
+});
+
+describe("stored direction property", () => {
+  it.each(["visible", "hidden", "undefined"] as const)(
+    "applies lens scope to read and write responses when direction is %s",
+    async (scope) => {
+      holder.store.getFullSchemaWithLensInclusions.mockResolvedValue(makeDirectionPropertySchema(scope));
+      holder.store.getEntityById
+        .mockResolvedValueOnce(makeEntity({ name: "Alice" }, "person", "ent-1"))
+        .mockResolvedValueOnce(makeEntity({ name: "Acme" }, "company", "ent-2"));
+      const row = makeRelation({ role: "Engineer", direction: "north" });
+      holder.store.createRelation.mockResolvedValue(row);
+      holder.store.updateRelation.mockResolvedValue(row);
+      holder.store.getRelation.mockResolvedValue(row);
+      holder.store.listRelations.mockResolvedValue([[row], 1]);
+
+      const collection = "/api/ontologies/test_ont/runtime/lenses/hr_view/relations/works_for";
+      const item = collection + "/rel-1";
+      const created = await app.inject({ method: "POST", url: collection, payload: { fromEntityId: "ent-1", toEntityId: "ent-2", role: "Engineer" } });
+      const updated = await app.inject({ method: "PATCH", url: item, payload: { role: "Engineer" } });
+      const read = await app.inject({ method: "GET", url: item });
+      const listed = await app.inject({ method: "GET", url: collection });
+      expect([created.statusCode, updated.statusCode, read.statusCode, listed.statusCode]).toEqual([201, 200, 200, 200]);
+      for (const relation of [created.json(), updated.json(), read.json(), listed.json().items[0]]) {
+        expect(relation.role).toBe("Engineer");
+        if (scope === "visible") expect(relation.direction).toBe("north");
+        else expect(relation).not.toHaveProperty("direction");
+      }
+    },
+  );
 });
 
 describe("read relation", () => {

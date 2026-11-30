@@ -64,6 +64,7 @@ import type {
   InstanceDeleteRow,
   LockedTarget,
   NavigatorStore,
+  NeighborEntry,
   ParentLink,
   Row,
   RulesetStore,
@@ -963,7 +964,7 @@ export class PostgresRuntimeStore implements RuntimeStore {
     relationTypeKeys: string[] | null,
     limit: number,
     propertyDefsByType: Record<string, PropertyDefs>,
-  ): Promise<Row[]> {
+  ): Promise<NeighborEntry[]> {
     if (!isUuid(entityId) || relationTypeKeys?.length === 0) {
       return [];
     }
@@ -1264,7 +1265,7 @@ async function neighborPage(
   relationTypeKeys: string[] | null,
   limit: number,
   propertyDefsByType: Record<string, PropertyDefs>,
-): Promise<Row[]> {
+): Promise<NeighborEntry[]> {
   const [rootColumn, farColumn] =
     direction === "outgoing" ? ["from_id", "to_id"] : ["to_id", "from_id"];
   const params: unknown[] = [entityId];
@@ -1285,12 +1286,12 @@ async function neighborPage(
     params,
   );
   return result.rows.map((row) => ({
+    direction,
     relation: {
       _id: row.relation_id,
       _relationTypeKey: row.relation_type_key,
       _createdAt: row.relation_created_at,
       _updatedAt: row.relation_updated_at,
-      direction,
       ...fromJson(
         row.relation_props as Row,
         propertyDefsByType[row.relation_type_key as string] ?? NO_DEFS,

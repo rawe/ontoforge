@@ -772,17 +772,17 @@ describe("entities event", () => {
     invalidateLoadedSchemaCache();
     store.getEntity.mockResolvedValue(makeEntity({ name: "Alice" }, "person", "p1"));
     const stored = [
-      { relation: { ...makeRelation({}, { relationId: "r1" }), direction: "outgoing" },
+      { direction: "outgoing", relation: makeRelation({}, { relationId: "r1" }),
         entity: makeEntity({ name: "Acme" }, "company", "c1") },
-      { relation: { ...makeRelation({}, { relationId: "r2" }), direction: "incoming" },
+      { direction: "incoming", relation: makeRelation({}, { relationId: "r2" }),
         entity: makeEntity({ name: "Bob" }, "person", "p2") },
       // A department over an in-lens relation (data the lens cannot
       // produce): dropped, no card, no link.
-      { relation: { ...makeRelation({}, { relationId: "r3" }), direction: "outgoing" },
+      { direction: "outgoing", relation: makeRelation({}, { relationId: "r3" }),
         entity: makeEntity({ name: "Sales", code: "S" }, "department", "d1") },
     ];
     store.getNeighbors.mockImplementation(async (_id: string, direction: string) =>
-      stored.filter((n) => n.relation.direction === direction));
+      stored.filter((n) => n.direction === direction));
     installFake([
       toolCallMessage("get_neighbors", { entity_type_key: "person", entity_id: "p1" }),
       new AIMessage("Alice works for Acme."),

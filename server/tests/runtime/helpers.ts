@@ -131,6 +131,25 @@ export function makeScopedSchema(): Row {
   });
 }
 
+/** A scoped works_for relation whose direction property is visible, excluded
+ * by an explicit allowlist, or absent from the schema entirely. */
+export function makeDirectionPropertySchema(scope: "visible" | "hidden" | "undefined"): Row {
+  const schema = makeFullSchema({
+    entityInclusions: [
+      { key: "person", properties: null },
+      { key: "company", properties: null },
+    ],
+    relationInclusions: [{ key: "works_for", properties: scope === "hidden" ? ["role"] : null }],
+  });
+  if (scope !== "undefined") {
+    const worksFor = (schema.relationTypes as Row[]).find((type) => type.key === "works_for")!;
+    (worksFor.properties as Row[]).push({
+      key: "direction", displayName: "Direction", dataType: "string", required: false, defaultValue: null,
+    });
+  }
+  return schema;
+}
+
 /** The unscoped fixture (`full_lens`): everything visible. */
 export function makeUnscopedSchema(): Row {
   return makeFullSchema({

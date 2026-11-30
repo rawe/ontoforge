@@ -221,7 +221,7 @@ describe("PostgreSQL search pipeline", () => {
     await modeling.createProperty(companyType, "EntityType", randomUUID(), "founded", "Founded", null, "integer", false, null);
     const worksForType = randomUUID();
     await modeling.createRelationType(worksForType, "works_for", "Works for", null, "person", "company", { parent: null, onePerPair: false });
-    for (const key of ["role", "since"]) {
+    for (const key of ["role", "since", "direction"]) {
       await modeling.createProperty(worksForType, "RelationType", randomUUID(), key, key[0]!.toUpperCase() + key.slice(1), null, "string", false, null);
     }
     await modeling.createLens(randomUUID(), LENS, "All", null);
@@ -513,6 +513,37 @@ describe("PostgreSQL search pipeline", () => {
     for (const label of ["Role", "Company", "Employment", "Person"]) {
       expect(await matches(label)).toBe(false);
     }
+  });
+
+  it("indexes a stored direction property consistently for relation writes and whole-entity refreshes", async () => {
+    setEmbeddingProvider(null);
+    const index = await addIndex({
+      ...EMPLOYMENT,
+      relations: EMPLOYMENT.relations.map((group) => ({ ...group, fields: ["direction"] })),
+    });
+    const ada = await person("Ada");
+    const acme = await company("ACME");
+    await drainSearchWork();
+    const generation = (await active(index, "keyword")).generationId;
+    const ends = { fromEntityId: ada, toEntityId: acme };
+    const withValue = await service.createRelation(LENS, "works_for", ends, { direction: "north" }, runtime);
+    const withoutValue = await service.createRelation(LENS, "works_for", ends, {}, runtime);
+    const expected = {
+      [withValue._id as string]: "Ada\nnorth\nACME",
+      [withoutValue._id as string]: "Ada\nACME",
+    };
+    const indexedTexts = async () => Object.fromEntries(
+      (await entries(generation)).filter((row) => row.part_kind === "relation").map((row) => [row.part_id, row.text]),
+    );
+
+    expect((await queued()).map((row) => row.part_kind)).toEqual(["relation", "relation"]);
+    await drainSearchWork();
+    expect(await indexedTexts()).toEqual(expected);
+
+    await refreshSearchIndex(ONTOLOGY_KEY, index.key);
+    expect((await queued()).map((row) => row.part_kind)).toEqual(["entity"]);
+    await drainSearchWork();
+    expect(await indexedTexts()).toEqual(expected);
   });
 
   it("skips unchanged entries: no provider call for unchanged text", async () => {

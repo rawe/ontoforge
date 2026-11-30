@@ -1515,17 +1515,16 @@ export async function getNeighbors(
   // entity type it exposes — the lens never serves a relation type into a
   // hidden one, so the second test only fails closed.
   const filteredNeighbors: Row[] = [];
-  for (const n of neighbors) {
-    const rel = n.relation as Row;
-    const neighborEntity = n.entity as Row;
+  for (const { relation: rel, entity: neighborEntity, direction: traversalDirection } of neighbors) {
     const scopedRt = loaded.scoped.relationTypes[rel._relationTypeKey as string];
     const scopedNeighborEt = loaded.scoped.entityTypes[neighborEntity._entityTypeKey as string];
     if (scopedRt === undefined || scopedNeighborEt === undefined) {
       continue;
     }
-    n.relation = filterRelationProperties(rel, scopedRt);
-    n.entity = filterEntityProperties(neighborEntity, scopedNeighborEt, fields);
-    filteredNeighbors.push(n);
+    filteredNeighbors.push({
+      relation: { ...filterRelationProperties(rel, scopedRt), direction: traversalDirection },
+      entity: filterEntityProperties(neighborEntity, scopedNeighborEt, fields),
+    });
   }
 
   // Filter the centre entity.

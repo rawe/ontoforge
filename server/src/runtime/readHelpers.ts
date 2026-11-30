@@ -106,8 +106,7 @@ export const RELATION_ALWAYS_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Filter relation properties to the scoped schema. Endpoint ids — the
- * documented exception to the underscore convention — and the computed
- * `direction` always survive. */
+ * documented exception to the underscore convention — always survive. */
 export function filterRelationProperties(relation: Row, scopedRt: RelationTypeDef): Row {
   const filtered: Row = {};
   for (const [k, v] of Object.entries(relation)) {
@@ -115,8 +114,7 @@ export function filterRelationProperties(relation: Row, scopedRt: RelationTypeDe
       k.startsWith("_") ||
       k in scopedRt.properties ||
       k === "fromEntityId" ||
-      k === "toEntityId" ||
-      k === "direction"
+      k === "toEntityId"
     ) {
       filtered[k] = v;
     }

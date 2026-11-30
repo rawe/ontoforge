@@ -576,9 +576,7 @@ async function composeItems(
             )
           : [];
       const composed: ComposedPart[] = [];
-      for (const neighbour of neighbours) {
-        const relation = neighbour["relation"] as Row;
-        const target = neighbour["entity"] as Row;
+      for (const { relation, entity: target } of neighbours) {
         const part = composeRelation(definition, schema, entity, groupNo, {
           id: relation["_id"] as string,
           properties: relation,

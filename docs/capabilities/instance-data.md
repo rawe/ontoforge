@@ -227,8 +227,10 @@ instance unchanged, and does not advance the update timestamp.
 Server-managed, always readable, never writable. Their names — and the one exception to the
 underscore convention, a relation's endpoint ids — are listed in
 [architecture.md](../architecture.md#instance-level). One further name appears only here:
-in neighbourhood results each relation additionally carries `direction`, which is not
-stored anywhere; it describes the edge relative to the entity being traversed from.
+in neighbourhood results each relation carries `direction`, the edge’s orientation relative
+to the starting entity. If the relation type also declares a property named `direction`,
+ordinary relation reads return its stored value when the lens exposes it. Neighbourhood
+results always use this field for the orientation.
 
 Internal bookkeeping — embedding vectors, document length counters — is stripped before a
 response is built and never appears, under any projection.

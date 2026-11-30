@@ -188,7 +188,7 @@ describe("scope filtering", () => {
         direction: "outgoing",
         neighborEntityTypeKey: "company",
         neighborId: "ent-2",
-        relationProps: { role: "Engineer", since: "2024-01-15" },
+        relationProps: { role: "Engineer", since: "2024-01-15", direction: "north" },
         entityProps: { name: "Acme" },
       }),
     ]);

@@ -1779,6 +1779,7 @@ export async function getSchemaExport(store: ModelingStore): Promise<Row> {
         description: optString(ag.description),
         systemPrompt: optString(ag.systemPrompt),
         tools: withoutFormerTools((ag.tools as string[] | null | undefined) ?? null),
+        skills: (ag.skills as string[] | null | undefined) ?? null,
       })),
     };
     assistants.retrievers = (await indices.listRetrievers(lens.lensId as string)).map(
@@ -1812,6 +1813,7 @@ export async function getSchemaExport(store: ModelingStore): Promise<Row> {
     exported.skills = (await store.listRuntimeSkills(lens.lensId as string)).map((skill) => ({
       key: skill.key,
       description: skill.description,
+      requires: skill.requires,
       content: skill.content,
     }));
     lenses.push(exported);
@@ -2078,6 +2080,9 @@ export async function importSchema(
           );
         }
       }
+      for (const error of agentSkillsErrors(ag.skills ?? null)) {
+        errors.push(`Import error: agent '${ag.key}' of lens '${lens.key}': ${error}`);
+      }
     }
     for (const sq of lens.savedQueries) {
       if (!LENS_RESOURCE_KEY_PATTERN.test(sq.key)) {
@@ -2162,7 +2167,7 @@ export async function importSchema(
       if (seen.has(skill.key)) errors.push(`Import error: duplicate runtime skill '${skill.key}' in lens '${lens.key}'`);
       seen.add(skill.key);
       for (const error of runtimeSkillKeyErrors(skill.key)) errors.push(`Import error: ${error}`);
-      for (const error of runtimeSkillFieldErrors(skill.description, skill.content)) {
+      for (const error of runtimeSkillFieldErrors(skill.description, skill.requires, skill.content)) {
         errors.push(`Import error: runtime skill '${skill.key}' of lens '${lens.key}': ${error}`);
       }
     }
@@ -2358,6 +2363,8 @@ export async function importSchema(
           ag.description ?? null,
           ag.systemPrompt ?? null,
           withoutFormerTools(ag.tools ?? null),
+          // Absent: written before skills, so the agent read none.
+          ag.skills === undefined ? [] : ag.skills,
         );
       }
 
@@ -2384,7 +2391,7 @@ export async function importSchema(
       }
 
       for (const skill of lens.skills) {
-        await target.upsertRuntimeSkill(lensId, randomUUID(), skill.key, skill.description, skill.content);
+        await target.upsertRuntimeSkill(lensId, randomUUID(), skill.key, skill.description, skill.requires, skill.content);
       }
 
       createdLenses.push(toLensResponse(lensData));
@@ -2525,6 +2532,7 @@ function toAgentResponse(data: Row): AgentConfigResponseBody {
     description: optString(data.description),
     systemPrompt: optString(data.systemPrompt),
     tools: withoutFormerTools((data.tools as string[] | null | undefined) ?? null),
+    skills: (data.skills as string[] | null | undefined) ?? null,
     createdAt: toIso(data.createdAt),
     updatedAt: toIso(data.updatedAt),
   };
@@ -2565,6 +2573,24 @@ export function checkAgentTools(tools: string[] | null): void {
   }
 }
 
+/** Every rule a skill allowlist breaks: a key no runtime skill could
+ * hold, a key twice. A key the lens holds no skill under is allowed: it
+ * names nothing until such a skill exists, and deleting a skill leaves
+ * the allowlists naming it as they are. Null allows every skill offered. */
+export function agentSkillsErrors(skills: string[] | null): string[] {
+  if (skills === null) return [];
+  const errors: string[] = [];
+  const invalid = skills.filter((key) => runtimeSkillKeyErrors(key).length > 0);
+  if (invalid.length > 0) {
+    errors.push(`skills names invalid runtime skill key(s): ${pyList(invalid)}`);
+  }
+  const twice = [...new Set(skills.filter((key, i) => skills.indexOf(key) !== i))];
+  if (twice.length > 0) {
+    errors.push(`skills names a key more than once: ${pyList(twice)}`);
+  }
+  return errors;
+}
+
 /** Upsert by key. Returns `[response, created]`. */
 export async function upsertAgent(
   lensKey: string,
@@ -2588,6 +2614,12 @@ export async function upsertAgent(
 
   const tools = body.tools ?? null;
   checkAgentTools(tools);
+  // Absent: no skill; a new agent reads none until it is given some.
+  const skills = body.skills === undefined ? [] : body.skills;
+  const skillErrors = agentSkillsErrors(skills);
+  if (skillErrors.length > 0) {
+    throw new ValidationError(`Agent '${agentKey}' validation failed`, { errors: skillErrors });
+  }
 
   const [data, created] = await store.changeDesign(async (s) => {
     const lens = await resolveLensByKey(s, lensKey);
@@ -2600,6 +2632,7 @@ export async function upsertAgent(
       body.description ?? null,
       body.systemPrompt ?? null,
       tools,
+      skills,
     );
   });
   return [toAgentResponse(data), created];
@@ -3023,6 +3056,7 @@ function toRuntimeSkillResponse(data: Row): RuntimeSkillResponseBody {
   return {
     key: data.key as string,
     description: data.description as string,
+    requires: (data.requires as string[] | null | undefined) ?? [],
     content: data.content as string,
     createdAt: toIso(data.createdAt),
     updatedAt: toIso(data.updatedAt),
@@ -3053,8 +3087,8 @@ export async function getRuntimeSkill(
 
 /**
  * Upsert by key (`docs/capabilities/runtime-skills.md`). Returns
- * `[response, created]`. Every rule the key, description and content break
- * is collected into one validation error.
+ * `[response, created]`. Every rule the key, description, required
+ * affordances and content break is collected into one validation error.
  */
 export async function upsertRuntimeSkill(
   lensKey: string,
@@ -3062,13 +3096,16 @@ export async function upsertRuntimeSkill(
   body: RuntimeSkillUpsertInput,
   store: ModelingStore,
 ): Promise<[RuntimeSkillResponseBody, boolean]> {
-  const errors = [...runtimeSkillKeyErrors(key), ...runtimeSkillFieldErrors(body.description, body.content)];
+  const errors = [
+    ...runtimeSkillKeyErrors(key),
+    ...runtimeSkillFieldErrors(body.description, body.requires, body.content),
+  ];
   if (errors.length > 0) {
     throw new ValidationError(`Runtime skill '${key}' validation failed`, { errors });
   }
   const [data, created] = await store.changeDesign(async (s) => {
     const lens = await resolveLensByKey(s, lensKey);
-    return s.upsertRuntimeSkill(lens.lensId as string, randomUUID(), key, body.description, body.content);
+    return s.upsertRuntimeSkill(lens.lensId as string, randomUUID(), key, body.description, body.requires, body.content);
   });
   return [toRuntimeSkillResponse(data), created];
 }

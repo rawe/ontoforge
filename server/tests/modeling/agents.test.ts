@@ -36,6 +36,7 @@ const MOCK_AGENT = {
   description: "test desc",
   systemPrompt: "You are helpful",
   tools: ["execute_query"],
+  skills: ["find-people"],
   createdAt: NOW,
   updatedAt: NOW,
 };
@@ -78,6 +79,7 @@ describe("list", () => {
     expect(agent.description).toBe("test desc");
     expect(agent.systemPrompt).toBe("You are helpful");
     expect(agent.tools).toEqual(["execute_query"]);
+    expect(agent.skills).toEqual(["find-people"]);
     expect(agent).toHaveProperty("createdAt");
     expect(agent).toHaveProperty("updatedAt");
   });
@@ -342,7 +344,7 @@ describe("tool allowlist validation", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().tools).toEqual([]);
-    expect(holder.store.upsertAgent.mock.calls[0]!.at(-1)).toEqual([]);
+    expect(holder.store.upsertAgent.mock.calls[0]![6]).toEqual([]);
   });
 
   it("tools=null means 'all available tools' and is accepted", async () => {
@@ -355,6 +357,48 @@ describe("tool allowlist validation", () => {
     });
     expect(res.statusCode).toBe(201);
     expect(res.json().tools).toBeNull();
+  });
+});
+
+describe("skill allowlist", () => {
+  const put = (payload: Record<string, unknown>) =>
+    app.inject({ method: "PUT", url: "/api/ontologies/onto/model/lenses/test_lens/assistants/agents/my-agent", payload });
+
+  it("absent stores an empty allowlist: a new agent reads no skill", async () => {
+    holder.store.getLensByKey.mockResolvedValue(MOCK_LENS);
+    holder.store.upsertAgent.mockResolvedValue([{ ...MOCK_AGENT, skills: [] }, true]);
+    const res = await put({ name: "Test" });
+    expect(res.statusCode).toBe(201);
+    expect(holder.store.upsertAgent.mock.calls[0]![7]).toEqual([]);
+    expect(res.json().skills).toEqual([]);
+  });
+
+  it("a list of keys is stored as it is, a key the lens holds no skill under included", async () => {
+    holder.store.getLensByKey.mockResolvedValue(MOCK_LENS);
+    holder.store.upsertAgent.mockResolvedValue([MOCK_AGENT, true]);
+    const res = await put({ name: "Test", skills: ["find-people", "not-yet"] });
+    expect(res.statusCode).toBe(201);
+    expect(holder.store.upsertAgent.mock.calls[0]![7]).toEqual(["find-people", "not-yet"]);
+  });
+
+  it("null means every skill offered to the agent", async () => {
+    holder.store.getLensByKey.mockResolvedValue(MOCK_LENS);
+    holder.store.upsertAgent.mockResolvedValue([{ ...MOCK_AGENT, skills: null }, true]);
+    const res = await put({ name: "Test", skills: null });
+    expect(res.statusCode).toBe(201);
+    expect(holder.store.upsertAgent.mock.calls[0]![7]).toBeNull();
+    expect(res.json().skills).toBeNull();
+  });
+
+  it("a key no runtime skill could hold and a repeated key are refused together 422", async () => {
+    holder.store.getLensByKey.mockResolvedValue(MOCK_LENS);
+    const res = await put({ name: "Test", skills: ["Find_People", "a", "a"] });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.details.errors).toEqual([
+      "skills names invalid runtime skill key(s): ['Find_People']",
+      "skills names a key more than once: ['a']",
+    ]);
+    expect(holder.store.upsertAgent).not.toHaveBeenCalled();
   });
 });
 

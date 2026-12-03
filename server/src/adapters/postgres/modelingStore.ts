@@ -87,11 +87,11 @@ const PROPERTY_COLS =
   "property_id, key, display_name, description, data_type, required, default_value, " +
   "created_at, updated_at";
 const AGENT_COLS =
-  "assistant_agent_id, key, name, description, system_prompt, tools, created_at, updated_at";
+  "assistant_agent_id, key, name, description, system_prompt, tools, skills, created_at, updated_at";
 const SAVED_QUERY_COLS =
   "saved_query_id, key, name, description, steps, parameters, created_at, updated_at";
 const SEARCH_PROFILE_COLS = "search_profile_id, key, name, description, tree, created_at, updated_at";
-const RUNTIME_SKILL_COLS = "runtime_skill_id, key, description, content, created_at, updated_at";
+const RUNTIME_SKILL_COLS = "runtime_skill_id, key, description, requires, content, created_at, updated_at";
 
 /** The polymorphic-owner column the port's `typeKind` selects. */
 function ownerColumn(typeKind: TypeKind): "entity_type_id" | "relation_type_id" {
@@ -1086,19 +1086,21 @@ export class PostgresModelingStore implements ModelingStore {
     description: string | null,
     systemPrompt: string | null,
     tools: string[] | null,
+    skills: string[] | null,
   ): Promise<[Row, boolean]> {
     const result = await this.query(
       `INSERT INTO assistant_agent
-         (assistant_agent_id, lens_id, key, name, description, system_prompt, tools)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (assistant_agent_id, lens_id, key, name, description, system_prompt, tools, skills)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (lens_id, key) DO UPDATE SET
          name = EXCLUDED.name,
          description = EXCLUDED.description,
          system_prompt = EXCLUDED.system_prompt,
          tools = EXCLUDED.tools,
+         skills = EXCLUDED.skills,
          updated_at = now()
        RETURNING ${AGENT_COLS}, (assistant_agent_id = $1) AS created`,
-      [agentConfigId, lensId, key, name, description, systemPrompt, tools],
+      [agentConfigId, lensId, key, name, description, systemPrompt, tools, skills],
     );
     const { created, ...row } = camelizeRow(result.rows[0]!);
     return [row, created as boolean];
@@ -1110,7 +1112,7 @@ export class PostgresModelingStore implements ModelingStore {
       return [];
     }
     const result = await this.query(
-      `SELECT key, name, description, system_prompt, tools
+      `SELECT key, name, description, system_prompt, tools, skills
        FROM assistant_agent WHERE lens_id = $1 ORDER BY name`,
       [lensId],
     );
@@ -1281,17 +1283,19 @@ export class PostgresModelingStore implements ModelingStore {
     runtimeSkillId: string,
     key: string,
     description: string,
+    requires: string[],
     content: string,
   ): Promise<[Row, boolean]> {
     const result = await this.query(
-      `INSERT INTO runtime_skill (runtime_skill_id, lens_id, key, description, content)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO runtime_skill (runtime_skill_id, lens_id, key, description, requires, content)
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (lens_id, key) DO UPDATE SET
          description = EXCLUDED.description,
+         requires = EXCLUDED.requires,
          content = EXCLUDED.content,
          updated_at = now()
        RETURNING ${RUNTIME_SKILL_COLS}, (runtime_skill_id = $1) AS created`,
-      [runtimeSkillId, lensId, key, description, content],
+      [runtimeSkillId, lensId, key, description, requires, content],
     );
     const { created, ...row } = camelizeRow(result.rows[0]!);
     return [row, created as boolean];

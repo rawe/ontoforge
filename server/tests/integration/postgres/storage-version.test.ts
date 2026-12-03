@@ -93,9 +93,18 @@ async function storedRows(
   return rows;
 }
 
+/** Storage at version 15: runtime skills without their affordances,
+ * agents without a skill allowlist. Records no version — every older
+ * layout builds on it. */
+async function makeVersion15Layout(namespace: string): Promise<void> {
+  await runQuery(`ALTER TABLE ${namespace}.runtime_skill DROP COLUMN requires`);
+  await runQuery(`ALTER TABLE ${namespace}.assistant_agent DROP COLUMN skills`);
+}
+
 /** Storage at version 14: no runtime-skill table. Records no version —
  * every older layout builds on it. */
 async function makeVersion14Layout(namespace: string): Promise<void> {
+  await makeVersion15Layout(namespace);
   await runQuery(`DROP TABLE ${namespace}.runtime_skill`);
 }
 
@@ -229,7 +238,7 @@ describe("PostgreSQL storage version", () => {
 
     await initSchema();
 
-    expect(log).toHaveBeenCalledWith("Upgrading storage from version 8 to 15 (2 ontologies).");
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 8 to 16 (2 ontologies).");
     expect(await recordedVersion()).toBe(STORAGE_VERSION);
     expect(await Promise.all(RELEASE_711.map((namespace, i) => storedRows(namespace, columns[i]!, omit)))).toEqual(
       before,
@@ -317,7 +326,7 @@ describe("PostgreSQL storage version", () => {
 
     await initSchema();
 
-    expect(log).toHaveBeenCalledWith("Upgrading storage from version 8 to 15 (2 ontologies).");
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 8 to 16 (2 ontologies).");
     expect(await recordedVersion()).toBe(STORAGE_VERSION);
     expect((await runQuery(`SELECT ontology_id, revision FROM ont_older.design_revision`)).rows).toEqual([
       { ontology_id: ID_A, revision: 1 },
@@ -359,7 +368,7 @@ describe("PostgreSQL storage version", () => {
 
     await initSchema();
 
-    expect(log).toHaveBeenCalledWith("Upgrading storage from version 9 to 15 (1 ontologies).");
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 9 to 16 (1 ontologies).");
     expect(await recordedVersion()).toBe(STORAGE_VERSION);
     expect((await runQuery(`SELECT identity_properties FROM ont_older.entity_type`)).rows).toEqual([
       { identity_properties: null },
@@ -402,7 +411,7 @@ describe("PostgreSQL storage version", () => {
 
     await initSchema();
 
-    expect(log).toHaveBeenCalledWith("Upgrading storage from version 10 to 15 (1 ontologies).");
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 10 to 16 (1 ontologies).");
     expect(await recordedVersion()).toBe(STORAGE_VERSION);
     const modeling = await getModelingStore("older");
     expect((await modeling.listRelationTypes()).map((rt) => [rt.key, rt.onePerPair])).toEqual([
@@ -438,7 +447,7 @@ describe("PostgreSQL storage version", () => {
 
     await initSchema();
 
-    expect(log).toHaveBeenCalledWith("Upgrading storage from version 11 to 15 (1 ontologies).");
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 11 to 16 (1 ontologies).");
     expect(log).toHaveBeenCalledWith(expect.stringContaining("Deleting saved query 'by-title' of lens 'all'"));
     expect(await recordedVersion()).toBe(STORAGE_VERSION);
     const stored = await runQuery(`SELECT key, steps FROM ont_older.saved_query ORDER BY key`);
@@ -465,7 +474,7 @@ describe("PostgreSQL storage version", () => {
 
     await initSchema();
 
-    expect(log).toHaveBeenCalledWith("Upgrading storage from version 12 to 15 (1 ontologies).");
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 12 to 16 (1 ontologies).");
     expect(await recordedVersion()).toBe(STORAGE_VERSION);
     await getOntologyRegistry().createOntology(ID_B, "fresh", null, null);
     expect(await layout("ont_older")).toEqual(await layout("ont_fresh"));
@@ -499,7 +508,7 @@ describe("PostgreSQL storage version", () => {
 
     await initSchema();
 
-    expect(log).toHaveBeenCalledWith("Upgrading storage from version 13 to 15 (1 ontologies).");
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 13 to 16 (1 ontologies).");
     expect(await recordedVersion()).toBe(STORAGE_VERSION);
     const gone = await runQuery(`SELECT to_regclass('ont_older.named_search') IS NULL AS gone`);
     expect(gone.rows[0]!["gone"]).toBe(true);
@@ -520,20 +529,49 @@ describe("PostgreSQL storage version", () => {
 
     await initSchema();
 
-    expect(log).toHaveBeenCalledWith("Upgrading storage from version 14 to 15 (1 ontologies).");
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 14 to 16 (1 ontologies).");
     expect(await recordedVersion()).toBe(STORAGE_VERSION);
     await getOntologyRegistry().createOntology(ID_B, "fresh", null, null);
     expect(await layout("ont_older")).toEqual(await layout("ont_fresh"));
     // The existing lens has no skills; the table works, one key per lens, gone with the lens.
     expect(await modeling.listRuntimeSkills(lensId)).toEqual([]);
-    const [row, created] = await modeling.upsertRuntimeSkill(lensId, randomUUID(), "find", "Find.", "# Find\n");
+    const [row, created] = await modeling.upsertRuntimeSkill(lensId, randomUUID(), "find", "Find.", [], "# Find\n");
     expect([created, row["content"]]).toEqual([true, "# Find\n"]);
-    const [, replaced] = await modeling.upsertRuntimeSkill(lensId, randomUUID(), "find", "Find again.", "# Again\n");
+    const [, replaced] = await modeling.upsertRuntimeSkill(lensId, randomUUID(), "find", "Find again.", ["entities"], "# Again\n");
     expect(replaced).toBe(false);
     expect((await modeling.listRuntimeSkills(lensId)).map((skill) => skill["description"])).toEqual(["Find again."]);
     expect(await modeling.deleteLens(lensId)).toBe(true);
     const left = await runQuery(`SELECT count(*)::int AS n FROM ont_older.runtime_skill`);
     expect(left.rows[0]!["n"]).toBe(0);
+  });
+
+  it("upgrades version-15 storage: every stored skill requires nothing, every stored agent reads no skill", async () => {
+    await getOntologyRegistry().createOntology(ID_A, "older", null, null);
+    const modeling = await getModelingStore("older");
+    const lensId = randomUUID();
+    await modeling.createLens(lensId, "all", "All", null);
+    await makeVersion15Layout("ont_older");
+    await runQuery(
+      `INSERT INTO ont_older.runtime_skill (runtime_skill_id, lens_id, key, description, content)
+       VALUES ($1, $2, 'find', 'Find.', '# Find')`,
+      [randomUUID(), lensId],
+    );
+    await runQuery(
+      `INSERT INTO ont_older.assistant_agent (assistant_agent_id, lens_id, key, name, tools)
+       VALUES ($1, $2, 'helper', 'Helper', NULL)`,
+      [randomUUID(), lensId],
+    );
+    await recordVersion(15);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await initSchema();
+
+    expect(log).toHaveBeenCalledWith("Upgrading storage from version 15 to 16 (1 ontologies).");
+    expect(await recordedVersion()).toBe(STORAGE_VERSION);
+    await getOntologyRegistry().createOntology(ID_B, "fresh", null, null);
+    expect(await layout("ont_older")).toEqual(await layout("ont_fresh"));
+    expect((await modeling.listRuntimeSkills(lensId)).map((skill) => skill["requires"])).toEqual([[]]);
+    expect((await modeling.listAgents(lensId)).map((agent) => [agent["tools"], agent["skills"]])).toEqual([[null, []]]);
   });
 
   it("a lens delete removes its changesets with their objects and values; a ruleset delete leaves them", async () => {

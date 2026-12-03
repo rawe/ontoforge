@@ -3,8 +3,9 @@
  * agent list — the runtime host of the tool loop (`assistants/loop.ts`).
  *
  * Each turn prepares a run with the agent's current configuration: its
- * prompt with the lens schema, and its tools bound to the lens
- * (`tools.ts`). A tool failure that is a not-found or validation error is
+ * prompt with the lens schema, its tools bound to the lens (`tools.ts`),
+ * and the runtime skills it is offered — their catalog beside the schema
+ * and `read_skill` (`skills.ts`). A tool failure that is a not-found or validation error is
  * returned to the model as the tool's result so it can correct itself and
  * retry (`docs/capabilities/oql.md#self-correction-hints`); any other
  * error aborts the run. An entity tool's result is followed by the shared
@@ -19,6 +20,7 @@ import { loadSchema, type SchemaCacheValue } from "../../schemaCache.js";
 import type { RuntimeAssistant } from "../assistant.js";
 import { requireLanguageModel } from "../kit/model.js";
 import { TurnEntities } from "./entities.js";
+import { agentSkills, readSkillTool, skillCatalog } from "./skills.js";
 import { buildTools, resolveChatToolNames } from "./tools.js";
 
 type Row = Record<string, unknown>;
@@ -109,10 +111,16 @@ export async function runAgentChat(
   const schema = { label: "Schema", source: "the schema the lens shows", text: describeSchema(loaded.scoped) };
 
   const toolNames = resolveChatToolNames(agentConfig, store);
+  // The skills the agent is offered: their catalog is state beside the
+  // schema, and read_skill reads one.
+  const skills = agentSkills(agentConfig, toolNames, loaded.runtimeSkills);
+  const catalog = skillCatalog(skills);
+  const readSkill = readSkillTool(skills);
   const model = requireLanguageModel();
   const { reply } = await runToolLoop({
-    kind: "agent", instructions, state: [schema], context: [],
-    tools: buildTools(lensKey, store, toolNames), ctx: new TurnEntities(loaded.scoped), model,
+    kind: "agent", instructions, state: catalog === null ? [schema] : [schema, catalog], context: [],
+    tools: [...buildTools(lensKey, store, toolNames), ...(readSkill === null ? [] : [readSkill])],
+    ctx: new TurnEntities(loaded.scoped), model,
   }, message, thread, execution);
   execution.signal?.throwIfAborted();
 

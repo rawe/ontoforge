@@ -837,3 +837,91 @@ describe("entities event", () => {
     expect(events.map((e) => e.type)).toEqual(Array(4).fill(["agent.tool_call", "agent.tool_result"]).flat());
   });
 });
+
+// ---------------------------------------------------------------------------
+// Runtime skills
+// ---------------------------------------------------------------------------
+
+describe("runtime skills", () => {
+  const SKILL_ROWS = [
+    { key: "find-people", description: "Find people by name.", requires: ["entities"], content: "# Find people\nList person first." },
+    { key: "glossary", description: "What the lens's words mean.", requires: [], content: "# Glossary" },
+    { key: "propose-change", description: "Stage a change.", requires: ["entities", "stage"], content: "# Stage" },
+    { key: "by-search", description: "Search first.", requires: ["search"], content: "# Search" },
+  ];
+
+  const agent = (skills: string[] | null, tools: string[] | null = null): AgentConfig => ({
+    key: "helper", name: "Helper", description: null, systemPrompt: null, tools, skills,
+  });
+
+  const systemText = (fake: FakeToolCallingModel) => String(fake.calls[0]![0]!.content);
+
+  beforeEach(() => {
+    store.getRuntimeSkills.mockResolvedValue(SKILL_ROWS.map((row) => ({ ...row })));
+  });
+
+  it("the default agent is offered every skill its tools allow: never a writing one, nor one whose tools are unavailable", async () => {
+    const fake = installFake([new AIMessage("hi")]);
+    await aiChat("full_lens", "hello", asRuntimeStore(store));
+    expect(boundToolNames(fake)).toContain("read_skill");
+    const system = systemText(fake);
+    expect(system).toContain('<context label="Skills"');
+    expect(system).toContain("- find-people: Find people by name.\n- glossary: What the lens's words mean.");
+    // No search without a provider or keyword ranking; agents never stage.
+    expect(system).not.toContain("by-search");
+    expect(system).not.toContain("propose-change");
+  });
+
+  it("read_skill answers the content of an offered skill", async () => {
+    const fake = installFake([toolCallMessage("read_skill", { key: "find-people" }), new AIMessage("Done")]);
+    await runAgentChat(agent(null), "full_lens", "who?", asRuntimeStore(store), await newThread());
+    const payload = JSON.parse(String(fake.calls[1]!.find((m) => m instanceof ToolMessage)!.content));
+    expect(payload).toEqual({ key: "find-people", content: "# Find people\nList person first." });
+  });
+
+  it("a key not offered goes back to the model as an argument error", async () => {
+    const fake = installFake([toolCallMessage("read_skill", { key: "propose-change" }), new AIMessage("Done")]);
+    await runAgentChat(agent(null), "full_lens", "who?", asRuntimeStore(store), await newThread());
+    const payload = JSON.parse(String(fake.calls[1]!.find((m) => m instanceof ToolMessage)!.content));
+    expect(JSON.stringify(payload.error)).toContain("find-people");
+  });
+
+  it("an allowlist narrows the offer, and never offers what the tools do not allow", async () => {
+    const fake = installFake([new AIMessage("hi")]);
+    await runAgentChat(agent(["glossary", "propose-change"]), "full_lens", "hello", asRuntimeStore(store), await newThread());
+    const system = systemText(fake);
+    expect(system).toContain("- glossary:");
+    expect(system).not.toContain("find-people");
+    expect(system).not.toContain("propose-change");
+  });
+
+  it("a skill needing tools the agent was not granted is not offered", async () => {
+    const fake = installFake([new AIMessage("hi")]);
+    await runAgentChat(agent(null, ["execute_query"]), "full_lens", "hello", asRuntimeStore(store), await newThread());
+    expect(systemText(fake)).toContain("- glossary:");
+    expect(systemText(fake)).not.toContain("find-people");
+  });
+
+  it("an agent offered no skill has neither the catalog nor read_skill", async () => {
+    const fake = installFake([new AIMessage("hi")]);
+    await runAgentChat(agent([]), "full_lens", "hello", asRuntimeStore(store), await newThread());
+    expect(boundToolNames(fake)).not.toContain("read_skill");
+    expect(systemText(fake)).not.toContain('label="Skills"');
+  });
+
+  it("a later turn whose catalog changed is told so before its message", async () => {
+    const fake = installFake([new AIMessage("one"), new AIMessage("two")]);
+    const thread = await newThread();
+    await runAgentChat(agent(null), "full_lens", "first", asRuntimeStore(store), thread);
+    store.getRuntimeSkills.mockResolvedValue([
+      ...SKILL_ROWS,
+      { key: "new-guide", description: "Added later.", requires: [], content: "# New" },
+    ]);
+    invalidateLoadedSchemaCache();
+    await runAgentChat(agent(null), "full_lens", "second", asRuntimeStore(store), thread);
+    const second = fake.calls[1]!;
+    const last = String(second[second.length - 1]!.content);
+    expect(last).toContain("This changed since the conversation's earlier messages");
+    expect(last).toContain("- new-guide: Added later.");
+  });
+});

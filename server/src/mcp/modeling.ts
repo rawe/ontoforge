@@ -26,6 +26,7 @@ import type { AccessActor } from "../access/store.js";
 import { NotFoundError, ValidationError } from "../core/exceptions.js";
 import { getModelingStore, getOntologyRegistry, getRuntimeStore } from "../core/ports.js";
 import type { ModelingStore } from "../core/ports.js";
+import { AFFORDANCES, type Affordance } from "../core/affordance.js";
 import { MAX_RUNTIME_SKILL_DESCRIPTION_LENGTH } from "../core/runtimeSkill.js";
 import {
   DEFAULT_ANSWER_FIELD_CHARACTERS,
@@ -1238,7 +1239,10 @@ export function createModelingMcpServer(ontologyKey: string, actor: AccessActor 
         "Create or replace an agent of a lens. " +
         `Key must match pattern ${LENS_RESOURCE_KEY_PATTERN.source} and be at most ${MAX_KEY_LENGTH} characters. ` +
         `Tools must be valid tool names (${VALID_AGENT_TOOLS_CSV}). ` +
-        "Omit tools to allow all tools.",
+        "Omit tools to allow all tools. skills: the keys of the lens's runtime skills the agent may read; " +
+        "the agent is offered only those whose required affordances it has (an agent only reads, so never " +
+        "one requiring stage, commit or write). Omit skills for none, null for every skill offered. A key " +
+        "the lens holds no skill under names nothing until such a skill exists.",
       inputSchema: z.object({
         lens_key: z.string(),
         key: z.string(),
@@ -1246,6 +1250,7 @@ export function createModelingMcpServer(ontologyKey: string, actor: AccessActor 
         description: z.string().optional(),
         system_prompt: z.string().optional(),
         tools: z.array(z.string()).optional(),
+        skills: z.array(z.string()).nullable().optional(),
       }),
     },
     wrap("set_agent", async (args: {
@@ -1255,12 +1260,14 @@ export function createModelingMcpServer(ontologyKey: string, actor: AccessActor 
       description?: string | undefined;
       system_prompt?: string | undefined;
       tools?: string[] | undefined;
+      skills?: string[] | null | undefined;
     }) => {
       const body = AgentConfigUpsert.parse({
         name: args.name,
         description: args.description ?? null,
         systemPrompt: args.system_prompt ?? null,
         tools: args.tools ?? null,
+        ...(args.skills === undefined ? {} : { skills: args.skills }),
       });
       const [result, created] = await service.upsertAgent(
         args.lens_key,
@@ -1582,23 +1589,23 @@ export function createModelingMcpServer(ontologyKey: string, actor: AccessActor 
     "list_runtime_skills",
     {
       description:
-        "List the runtime skills of a lens: key and description of each, by key. A runtime skill is a " +
-        "Markdown guide that the lens's runtime MCP connection publishes as a skill; get_runtime_skill " +
-        "reads one's content.",
+        "List the runtime skills of a lens: key, description and requires of each, by key. A runtime " +
+        "skill is a Markdown guide that the lens's runtime MCP connection publishes as a skill and an " +
+        "agent may read; get_runtime_skill reads one's content.",
       inputSchema: z.object({
         lens_key: z.string(),
       }),
     },
     wrap("list_runtime_skills", async (args: { lens_key: string }) => {
       const results = await service.listRuntimeSkills(args.lens_key, await getModelingStore(ontologyKey));
-      return jsonResult(results.map(({ key, description }) => ({ key, description })));
+      return jsonResult(results.map(({ key, description, requires }) => ({ key, description, requires })));
     }),
   );
 
   server.registerTool(
     "get_runtime_skill",
     {
-      description: "Read one runtime skill of a lens by key: key, description and Markdown content.",
+      description: "Read one runtime skill of a lens by key: key, description, requires and Markdown content.",
       inputSchema: z.object({
         lens_key: z.string(),
         skill_key: z.string(),
@@ -1615,17 +1622,24 @@ export function createModelingMcpServer(ontologyKey: string, actor: AccessActor 
     {
       description:
         "Create or replace a runtime skill of a lens: a Markdown guide that MCP clients connected to the " +
-        "lens's runtime MCP connection, with or without a ruleset, discover and load as a skill named by its " +
-        "key. Only that lens serves it. Key: 1 to " +
+        "lens's runtime MCP connection discover and load as a skill named by its key, and that the lens's " +
+        "agents may read. Only that lens serves it. Key: 1 to " +
         `${MAX_KEY_LENGTH} lowercase letters, digits and single hyphens (pattern ${RUNTIME_SKILL_KEY_PATTERN.source}), ` +
         "no underscore; unique within the lens, so an existing key is replaced. description: 1 to " +
         `${MAX_RUNTIME_SKILL_DESCRIPTION_LENGTH} characters saying what the skill helps with and when to use it; ` +
-        "clients show it and choose skills by it. content: the non-empty Markdown body without frontmatter; " +
-        "the server adds the name and description. Returns the skill and whether it was created.",
+        "clients show it and choose skills by it. requires: the affordances the guide needs, each once; " +
+        "the skill is offered only to a connection or agent that has them all, and [] offers it to every " +
+        "one. Reading: entities (list, read and traverse entities), documents (read document text), " +
+        "search (entity and passage search), query (OQL), savedQueries (list and run saved queries), " +
+        "searchProfiles (list and run search profiles). Writing: stage (work in a changeset), commit " +
+        "(commit a changeset), write (write without a changeset). Agents only read. content: the " +
+        "non-empty Markdown body without frontmatter; the server adds the name and description. Returns " +
+        "the skill and whether it was created.",
       inputSchema: z.object({
         lens_key: z.string(),
         key: z.string(),
         description: z.string(),
+        requires: z.array(z.enum(AFFORDANCES as [Affordance, ...Affordance[]])),
         content: z.string(),
       }),
     },
@@ -1633,12 +1647,13 @@ export function createModelingMcpServer(ontologyKey: string, actor: AccessActor 
       lens_key: string;
       key: string;
       description: string;
+      requires: Affordance[];
       content: string;
     }) => {
       const [result, created] = await service.upsertRuntimeSkill(
         args.lens_key,
         args.key,
-        { description: args.description, content: args.content },
+        { description: args.description, requires: args.requires, content: args.content },
         await getModelingStore(ontologyKey),
       );
       return jsonResult({ ...result, created });

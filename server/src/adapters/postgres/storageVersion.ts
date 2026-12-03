@@ -33,7 +33,7 @@ import type { Querier } from "./errors.js";
 import { searchPathStatement } from "./errors.js";
 
 /** The layout this code creates and serves. */
-export const STORAGE_VERSION = 15;
+export const STORAGE_VERSION = 16;
 
 /** The version the previous major line ended on; older storage is refused. */
 export const OLDEST_UPGRADABLE_VERSION = 8;
@@ -176,6 +176,15 @@ const STEPS: Step[] = [
   updated_at       timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT runtime_skill_key_unique UNIQUE (lens_id, key)
 )`,
+    ],
+  },
+  {
+    // Affordances: every runtime skill requires nothing until a designer
+    // says otherwise; every stored agent reads no skill, as before.
+    to: 16,
+    actions: [
+      `ALTER TABLE runtime_skill ADD COLUMN requires text[] NOT NULL DEFAULT '{}'`,
+      `ALTER TABLE assistant_agent ADD COLUMN skills text[] DEFAULT '{}'`,
     ],
   },
 ];

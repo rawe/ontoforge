@@ -150,7 +150,7 @@ Per-lens, addressed by lens key. Semantics:
 |---|---|---|
 | GET | `/lenses/{lensKey}/skills` | List the lens's runtime skills, each with its content |
 | GET | `/lenses/{lensKey}/skills/{skillKey}` | Read one runtime skill |
-| PUT | `/lenses/{lensKey}/skills/{skillKey}` | Create or replace one from `description` and `content`; answers 201 on create, 200 on replace |
+| PUT | `/lenses/{lensKey}/skills/{skillKey}` | Create or replace one from `description`, `requires` and `content`; answers 201 on create, 200 on replace |
 | DELETE | `/lenses/{lensKey}/skills/{skillKey}` | Delete a runtime skill |
 
 A skill breaking a rule is refused with one validation error listing each violation.

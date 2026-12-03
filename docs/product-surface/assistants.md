@@ -106,8 +106,11 @@ configuration semantics are owned by [capabilities/agents.md](../capabilities/ag
 an explicit checklist of the agent's [tools](../capabilities/agents.md#tools), at least
 one required; an agent saved with none may stay so. Under the system prompt one line says that the schema the lens shows is
 always added after it; *Show schema* opens the text an agent is given, read from the
-server when opened and shown in a block that scrolls. An agent is never invalid in its
-lens.
+server when opened and shown in a block that scrolls. Then either all skills or an explicit
+checklist of the lens's [runtime skills](../capabilities/agents.md#skills) the agent may
+read; a new agent starts with none. A skill whose affordances the chosen tools do not
+give — or that writes — is marked as not offered, with what it lacks. An agent is never
+invalid in its lens.
 
 **Test panel.** The agent's side panel — entities and tool calls, as in the
 [Assistants panel](#assistants-panel) — is always shown.

@@ -35,7 +35,7 @@ runs each missing upgrade step inside every `ont_*` namespace — then the step'
 server-wide statements, if it has any, once in `public` — and records the new version
 last. The upgrade is logged, and the server never backs up storage itself. The steps and
 both version constants live in the storage-version module beside the DDL; the current
-storage version is 15. Before that
+storage version is 16. Before that
 transaction the adapter logs the pgvector version — the installed one, or the one the
 extension would install — and warns when it predates 0.7, which has no
 `halfvec`: the search entry table cannot then be created, so an upgrade of an existing
@@ -65,7 +65,7 @@ per namespace:
 | Agent | `assistant_agent` | its lens |
 | Saved query | `saved_query` | its lens, with the denormalized lens key alongside |
 | Search profile | `search_profile` | its lens, with delete cascade; unique per lens and key; the tree as `jsonb` |
-| Runtime skill | `runtime_skill` | its lens, with delete cascade; unique per lens and key; description and content as text |
+| Runtime skill | `runtime_skill` | its lens, with delete cascade; unique per lens and key; description and content as text, the affordances it requires as a text array |
 | Retriever | `assistant_retriever` | its lens, with delete cascade; unique per lens and key; configuration and warnings as `jsonb` |
 | Navigator | `assistant_navigator` | its lens, with delete cascade; unique per lens and key; configuration as `jsonb` |
 

@@ -38,9 +38,10 @@ An **agent** is a named language-model configuration belonging to one lens:
 | Description | What it is for |
 | System prompt | Replaces the built-in chat prompt |
 | Tools | Allowlist of tool names, or absent for "every tool available to an agent" |
+| Skills | Allowlist of [runtime skill](runtime-skills.md) keys, or null for every skill offered to the agent; absent on a save is the empty list ([Skills](#skills)) |
 
 Every lens also has an **implicit default agent**. It is not stored, cannot be configured
-or deleted, has no system prompt of its own and no tool restriction. Its key begins with
+or deleted, has no system prompt of its own, no tool restriction and no skill restriction. Its key begins with
 an underscore, which no configurable key may, so it can never be shadowed. It is
 addressed by that key like any configured agent, and is named `Default`. Modeling does not
 know it: it is not listed, read or written there.
@@ -116,9 +117,31 @@ adds to the rules there:
 - **Threads are per conversation, not per agent.** Two clients chatting with the same
   agent share nothing unless they share a thread id.
 
+## Skills
+
+An agent may read the lens's [runtime skills](runtime-skills.md): the guides its designers
+wrote for working with the lens's data.
+
+- **Which ones.** The skills offered to the agent by the one rule of
+  [affordances](runtime-skills.md#affordances) — its granted and available tools decide its
+  reading affordances, and it has no writing one — narrowed to its skill allowlist. The
+  allowlist only narrows: it never offers a skill whose affordances the agent lacks. Null
+  allows every skill offered; the default agent's is null. A new agent saved without one
+  reads none. Each key follows the runtime skill key rule and appears once; a key the lens
+  holds no skill under names nothing, and stays allowed: it takes effect once such a skill
+  exists.
+- **The catalog.** The offered skills' keys and descriptions go to the model as state
+  beside the schema. Like the schema, a later turn whose catalog changed is told so before
+  its message ([threads](threads.md)).
+- **`read_skill`.** An agent offered a skill has one more tool, outside the grantable
+  ten: it reads one offered skill's content by key, bounded like every
+  [result](#result-size). A key not offered goes back to the model as the call's error. An
+  agent offered no skill has neither the catalog nor the tool.
+
 ## Tools
 
-An agent has up to ten tools, all reads through its lens:
+An agent has up to ten tools, all reads through its lens, and `read_skill` when it is
+offered a [skill](#skills):
 
 | Tool | What it reads |
 |---|---|

@@ -239,7 +239,9 @@ installed or configured in the project.
 - **Modeling** serves the built-in skills that ship with OntoForge: guides for designing a
   schema (`property-or-relation`, `lens-scoping`, `search-design`, `schema-changes`).
 - **Runtime** serves the runtime skills of its lens: guides the ontology's designers wrote
-  for working with that lens's data. A lens may have none. They are maintained in the
+  for working with that lens's data. A lens may have none, and a connection lists only the
+  skills it can follow — one that cannot write, such as a read-only ruleset or role, never
+  lists a skill that stages or writes. They are maintained in the
   Studio (lens, tab "Skills") or with the modeling server's `set_runtime_skill` tool.
 
 In Claude Code they appear under `/skills` as `<server>:<skill>`, where `<server>` is the

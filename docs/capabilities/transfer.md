@@ -17,10 +17,10 @@ ontologies, transfer included.
 | Relation types | The same, plus the keys of the source and target entity types and their [relation rules](schema-modeling.md#relation-rules): the parent end, `parent`, null when unset, and `onePerPair`, omitted when off |
 | Property definitions | Key, display name, description, data type, required flag, default |
 | Lenses | Key, name, description, their type inclusions — absent entirely for an unscoped lens — and the keys of the search indices they include |
-| Assistants | Every assistant of every lens, one list per kind under the lens's `assistants`: its agents under `agents` — key, name, description, system prompt, tool allowlist — its retrievers under `retrievers` and its navigators under `navigators`, both in their portable form — key, name, description, configVersion, config |
+| Assistants | Every assistant of every lens, one list per kind under the lens's `assistants`: its agents under `agents` — key, name, description, system prompt, tool allowlist, skill allowlist — its retrievers under `retrievers` and its navigators under `navigators`, both in their portable form — key, name, description, configVersion, config |
 | Saved queries | Every saved query of every lens: key, name, description, steps, parameters |
 | Search profiles | Every search profile of every lens: key, name, description, tree |
-| Runtime skills | Every runtime skill of every lens, under the lens's `skills`: key, description, content |
+| Runtime skills | Every runtime skill of every lens, under the lens's `skills`: key, description, requires, content |
 | Keyword language set | The languages keyword search stems in, at the top level of the payload |
 | Search indices | The custom index definitions and the managed indices switched off, at the top level of the payload |
 
@@ -238,7 +238,9 @@ Import is a write path, and the write-path rules apply to it:
 - Every search profile is checked by the [rules of a save](search-profiles.md#checks-at-save),
   its tree against its lens as imported.
 - Every runtime skill is checked by the [rules of a save](runtime-skills.md#rules), and its
-  key is unique in its lens.
+  key is unique in its lens. A skill without `requires` requires nothing.
+- Every agent's skill allowlist is checked as a save checks it ([agents.md](agents.md#skills)).
+  An agent without `skills` reads none.
 
 One difference from definition time is worth knowing: an imported saved query's steps are
 **not** checked against the lens — no OQL parsing, no search scope or filter check. A

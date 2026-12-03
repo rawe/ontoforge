@@ -93,7 +93,7 @@ carries name, description and its tree as JSON the store does not interpret.
 
 **Runtime-skill storage.** A runtime skill belongs to a lens and is addressed by key within
 it: list for a lens in key order, upsert — reporting whether it created or updated — and
-delete. It carries a description and its content as text.
+delete. It carries a description, the list of affordances it requires and its content as text.
 
 **Design changes.** The modeling store runs a unit of work as one design change: one
 transaction that holds the ontology's design exclusively — data writes and other design
@@ -122,7 +122,7 @@ modeling side. The runtime store exposes five operations, each keyed by lens key
 its binding. One returns the full schema together with the lens and its inclusion rows,
 one returns the lens's agent configurations, one returns the lens's saved queries, one
 returns the lens's search profiles — key, name, description and the tree as stored — in key
-order, and one returns the lens's runtime skills — key, description and content — in key
+order, and one returns the lens's runtime skills — key, description, requires and content — in key
 order. The caller uses the inclusion rows to compute the scoped schema. The first also carries the
 keys of the search indices the lens includes, in key order, and the design revision of the
 same snapshot. The first returns nothing at all when no lens has that key, which is how an unknown lens

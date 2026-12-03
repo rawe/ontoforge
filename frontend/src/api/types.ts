@@ -162,9 +162,16 @@ export interface SearchProfile {
 }
 
 /** A runtime skill of a lens: a guide its runtime MCP mounts publish as a skill. */
+/** What a runtime skill can require of the connection or agent it is offered to. */
+export type Affordance =
+  | 'entities' | 'documents' | 'search' | 'query' | 'savedQueries' | 'searchProfiles'
+  | 'stage' | 'commit' | 'write'
+
 export interface RuntimeSkill {
   key: string
   description: string
+  /** The affordances it needs; empty: none. */
+  requires: Affordance[]
   /** The guide's Markdown body. */
   content: string
   createdAt: string
@@ -174,6 +181,7 @@ export interface RuntimeSkill {
 /** The body of a runtime skill's upsert; the key is in the path. */
 export interface RuntimeSkillInput {
   description: string
+  requires: Affordance[]
   content: string
 }
 
@@ -216,6 +224,8 @@ export interface Agent {
   systemPrompt?: string | null
   /** null = all tools */
   tools?: string[] | null
+  /** The runtime skills it may read; null = every one offered to it. */
+  skills?: string[] | null
 }
 
 export interface SchemaLens {
@@ -1020,6 +1030,7 @@ export interface AgentInput {
   description?: string | null
   systemPrompt?: string | null
   tools?: string[] | null
+  skills?: string[] | null
 }
 
 export interface SavedQueryInput {

@@ -26,7 +26,8 @@
  * 'none' only the reads and the changeset reads are.
  *
  * Every runtime server also serves its lens's runtime skills through the
- * MCP skills extension (`runtimeSkills.ts`), at every level.
+ * MCP skills extension (`runtimeSkills.ts`): those whose required
+ * affordances the connection has at its level (`runtime/affordances.ts`).
  */
 
 import {
@@ -47,6 +48,7 @@ import { valueToText } from "../core/dataTypes.js";
 import { roleRefusal } from "../access/authorize.js";
 import { ValidationError } from "../core/exceptions.js";
 import { getRuntimeStore, type RuntimeStore, type WriteAccess } from "../core/ports.js";
+import { affordancesOf, offeredSkills } from "../runtime/affordances.js";
 import { getRulesetView, readMountRuleset } from "../runtime/rulesets.js";
 import { loadSchema } from "../runtime/schemaCache.js";
 import { filterRules } from "../runtime/readHelpers.js";
@@ -58,6 +60,7 @@ import {
   checkOperation,
   listsTool,
   toolOperation,
+  TOOLS,
   type Binding,
   type Operation,
 } from "../runtime/writeAccess.js";
@@ -256,13 +259,18 @@ export function createRuntimeMcpServer(
   const server = new McpServer({ name: "OntoForge Runtime", version: "0.1.0" }, SERVER_OPTIONS);
   const { rulesetKey } = binding;
 
-  // The lens's runtime skills, at every role and ruleset level: reading
-  // them is a read of the lens's design. A ruleset mount first checks its
-  // ruleset, as a tool call does.
+  // The lens's runtime skills this connection has the affordances for
+  // (`runtime/affordances.ts`): its tools at the lower of the ruleset's
+  // level, read fresh, and the caller's role. Reading them is a read of
+  // the lens's design, so every role and level reads some. A ruleset
+  // mount first checks its ruleset, as a tool call does.
   runtimeSkillsExtension(async () => {
     const store = await getRuntimeStore(ontologyKey);
-    if (rulesetKey !== null) await readMountRuleset(lensKey, rulesetKey, store);
-    return (await loadSchema(lensKey, store)).runtimeSkills;
+    const rulesetLevel = rulesetKey === null ? "full" : (await readMountRuleset(lensKey, rulesetKey, store)).writeAccess;
+    const level = lower(rulesetLevel, listedRoleLevel);
+    const affordances = affordancesOf(Object.keys(TOOLS).filter((name) => listsTool(level, name)), level);
+    const offered = offeredSkills((await loadSchema(lensKey, store)).runtimeSkills, affordances);
+    return Object.fromEntries(offered.map((skill) => [skill.key, skill]));
   }).attach(server);
 
   const openStore = async (operation: Operation): Promise<RuntimeStore> => {

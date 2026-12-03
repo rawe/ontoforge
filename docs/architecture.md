@@ -193,10 +193,10 @@ Per ontology. "Unique" here always means unique within the owning ontology.
 | Search index | id, unique `key` | kind (default, passage or custom), root entity type, definition, timestamps |
 | Search settings | one per ontology | keyword language set, managed indices switched off |
 | Inclusion | lens + type, or lens + search index | a type inclusion's optional property allowlist; absent means all properties |
-| Agent config | lens + `key` | name, description, system prompt, tool allowlist |
+| Agent config | lens + `key` | name, description, system prompt, tool allowlist, skill allowlist |
 | Saved query | lens + `key` | name, description, ordered steps, parameters, bindings |
 | Search profile | lens + `key` | name, description, search tree |
-| Runtime skill | lens + `key` | description, content |
+| Runtime skill | lens + `key` | description, requires, content |
 | Retriever | lens + `key` | name, description, configuration version, configuration, conversion warnings |
 | Navigator | lens + `key` | name, description, configuration version, configuration |
 
@@ -393,7 +393,8 @@ kind-neutral helpers: the live trace of a fixed pipeline's steps, and the model 
 structured output for a decision, a stream for the answer.
 
 An agent's turn runs on the tool loop of the assistants module: the runtime hands it the
-agent's prompt, the lens's schema, the agent's tools and the model; the loop streams each
+agent's prompt, the lens's schema with the catalog of the runtime skills offered to the
+agent, the agent's tools and the model; the loop streams each
 call's events and feeds a failure the tool expects back to the model. The
 [Studio helper](capabilities/studio-helper.md) runs on the same loop, hosted by modeling.
 

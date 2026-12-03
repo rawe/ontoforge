@@ -365,7 +365,7 @@ export class PostgresRuntimeStore implements RuntimeStore {
   /** AgentConfig rows for one lens, by key. */
   async getAgentConfigs(lensKey: string): Promise<Row[]> {
     const result = await this.query(
-      `SELECT ac.key, ac.name, ac.description, ac.system_prompt, ac.tools
+      `SELECT ac.key, ac.name, ac.description, ac.system_prompt, ac.tools, ac.skills
        FROM assistant_agent ac
        JOIN lens o ON o.lens_id = ac.lens_id
        WHERE o.key = $1
@@ -404,7 +404,7 @@ export class PostgresRuntimeStore implements RuntimeStore {
   /** Runtime-skill rows for one lens, by key. */
   async getRuntimeSkills(lensKey: string): Promise<Row[]> {
     const result = await this.query(
-      `SELECT rs.key, rs.description, rs.content
+      `SELECT rs.key, rs.description, rs.requires, rs.content
        FROM runtime_skill rs
        JOIN lens o ON o.lens_id = rs.lens_id
        WHERE o.key = $1

@@ -84,7 +84,7 @@ otherwise, reads included.
 | `validate_lens` | Check one lens's inclusions against the schema; warnings name what limits its search indices |
 | `list_agents` | List a lens's agents |
 | `get_agent` | Read one agent, by `agent_key` |
-| `set_agent` | Create or replace an agent |
+| `set_agent` | Create or replace an agent, with its tool and skill allowlists |
 | `delete_agent` | Delete an agent, by `agent_key` |
 | `list_retrievers` | List a lens's retrievers, each with its validation |
 | `get_retriever` | Read one retriever with its validation, by `retriever_key` |
@@ -96,9 +96,9 @@ otherwise, reads included.
 | `list_search_profiles` | List a lens's search profiles, each with its tree |
 | `set_search_profile` | Create or replace a search profile from a `tree` in the REST wire format; every violation is refused in one message |
 | `delete_search_profile` | Delete a search profile, by `profile_key` |
-| `list_runtime_skills` | List a lens's runtime skills: key and description of each |
+| `list_runtime_skills` | List a lens's runtime skills: key, description and requires of each |
 | `get_runtime_skill` | Read one runtime skill with its content, by `skill_key` |
-| `set_runtime_skill` | Create or replace a runtime skill from a `description` and `content` |
+| `set_runtime_skill` | Create or replace a runtime skill from a `description`, the affordances it `requires` and `content` |
 | `delete_runtime_skill` | Delete a runtime skill, by `skill_key` |
 
 The per-lens tools take a `lens_key` naming a lens of the bound ontology.
@@ -122,9 +122,11 @@ modeler how to design a schema. With authentication on, skill requests need the 
 Administrator the tools need.
 
 A runtime mount serves its lens's **runtime skills**, the ruleset mounts included, and no
-built-in skill; a lens without runtime skills lists none. Every lens role may read them.
-What they hold and which lens's skills a mount reaches:
-[capabilities/runtime-skills.md](../capabilities/runtime-skills.md#publishing).
+built-in skill; a lens without runtime skills lists none. Every lens role may read them,
+each mount only those whose required affordances it has at its write access — a
+read-only mount never one that stages or writes. What they hold, the affordances and which
+lens's skills a mount reaches:
+[capabilities/runtime-skills.md](../capabilities/runtime-skills.md#affordances).
 
 The built-in skills:
 

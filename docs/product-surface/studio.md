@@ -194,9 +194,10 @@ tree as it is saved, read-only, with a copy button.
 
 **Skills** — the authoring surface for the lens's
 [runtime skills](../capabilities/runtime-skills.md). The list shows each one's key and
-description. The editor (`?skill=<key>`, a draft `?skill=_new`) holds the key — typed, and
-immutable once saved — the description with a character count, and the content in a
-Markdown editor with a preview. Each field names a broken rule as it is edited; the
+description and what it requires. The editor (`?skill=<key>`, a draft `?skill=_new`)
+holds the key — typed, and immutable once saved — the description with a character count,
+the [affordances](../capabilities/runtime-skills.md#affordances) it requires as checkboxes
+grouped into reading and writing, and the content in a Markdown editor with a preview. Each field names a broken rule as it is edited; the
 server's reasons show in a summary. Delete and leaving with unsaved changes ask first. A
 help button explains how a client lists a skill, loads it and picks up a saved change.
 

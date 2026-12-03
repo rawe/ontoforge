@@ -278,6 +278,7 @@ describe("export", () => {
         description: "Helps",
         systemPrompt: null,
         tools: ["query", "get_entity"],
+        skills: ["find-people"],
       },
     ]);
     holder.store.listSavedQueriesForExport.mockResolvedValue([
@@ -303,6 +304,7 @@ describe("export", () => {
         description: "Helps",
         systemPrompt: null,
         tools: ["query", "get_entity"],
+        skills: ["find-people"],
       },
     ]);
     expect(lens.savedQueries).toEqual([
@@ -1840,7 +1842,7 @@ describe("search profiles", () => {
 });
 
 describe("runtime skills", () => {
-  const SKILL = { key: "find-people", description: "Find people by name.", content: "# Find people\n" };
+  const SKILL = { key: "find-people", description: "Find people by name.", requires: ["entities"], content: "# Find people\n" };
 
   it("export nests each lens's runtime skills in it", async () => {
     holder.store.getFullSchema.mockResolvedValue({
@@ -1860,9 +1862,37 @@ describe("runtime skills", () => {
     const res = await postImport(importPayload({ lenses: [{ key: "imported", name: "Imported", skills: [SKILL] }] }));
     expect(res.statusCode, res.body).toBe(201);
     const lensId = holder.store.createLens.mock.calls[0]![0];
-    const [skillLensId, skillId, key, description, content] = holder.store.upsertRuntimeSkill.mock.calls[0]!;
-    expect([skillLensId, key, description, content]).toEqual([lensId, SKILL.key, SKILL.description, SKILL.content]);
+    const [skillLensId, skillId, key, description, requires, content] = holder.store.upsertRuntimeSkill.mock.calls[0]!;
+    expect([skillLensId, key, description, requires, content]).toEqual(
+      [lensId, SKILL.key, SKILL.description, SKILL.requires, SKILL.content],
+    );
     expect(skillId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("a skill written before affordances imports requiring nothing", async () => {
+    holder.store.createLens.mockResolvedValue(LENS_DATA);
+    const { requires: _requires, ...older } = SKILL;
+    const res = await postImport(importPayload({ lenses: [{ key: "imported", name: "Imported", skills: [older] }] }));
+    expect(res.statusCode, res.body).toBe(201);
+    expect(holder.store.upsertRuntimeSkill.mock.calls[0]![4]).toEqual([]);
+  });
+
+  it("an agent's skill allowlist travels; one written before skills imports reading none", async () => {
+    holder.store.createLens.mockResolvedValue(LENS_DATA);
+    const agents = [
+      { key: "with_skills", name: "With", skills: ["find-people"] },
+      { key: "every_skill", name: "Every", skills: null },
+      { key: "older", name: "Older" },
+    ];
+    const res = await postImport(
+      importPayload({ lenses: [{ key: "imported", name: "Imported", assistants: { agents }, skills: [SKILL] }] }),
+    );
+    expect(res.statusCode, res.body).toBe(201);
+    expect(holder.store.upsertAgent.mock.calls.map((call) => [call[2], call[7]])).toEqual([
+      ["with_skills", ["find-people"]],
+      ["every_skill", null],
+      ["older", []],
+    ]);
   });
 
   it("a payload without skills imports, writing none", async () => {
@@ -1879,16 +1909,20 @@ describe("runtime skills", () => {
           {
             key: "imported",
             name: "Imported",
-            skills: [SKILL, { ...SKILL }, { key: "Bad_Key", description: "", content: "" }],
+            assistants: { agents: [{ key: "reader", name: "Reader", skills: ["Bad_Key", "find-people", "find-people"] }] },
+            skills: [SKILL, { ...SKILL }, { key: "Bad_Key", description: "", requires: ["read"], content: "" }],
           },
         ],
       }),
     );
     expect(res.statusCode).toBe(422);
     expect(res.json().error.details.errors).toEqual([
+      "Import error: agent 'reader' of lens 'imported': skills names invalid runtime skill key(s): ['Bad_Key']",
+      "Import error: agent 'reader' of lens 'imported': skills names a key more than once: ['find-people']",
       "Import error: duplicate runtime skill 'find-people' in lens 'imported'",
       expect.stringMatching(/^Import error: Invalid runtime skill key 'Bad_Key'/),
       "Import error: runtime skill 'Bad_Key' of lens 'imported': description must be 1 to 1024 characters",
+      expect.stringMatching(/^Import error: runtime skill 'Bad_Key' of lens 'imported': requires names unknown affordance\(s\): 'read'/),
       "Import error: runtime skill 'Bad_Key' of lens 'imported': content must not be empty",
     ]);
     expect(holder.store.createEntityType).not.toHaveBeenCalled();

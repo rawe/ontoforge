@@ -7,7 +7,7 @@ import { useFeatures } from '@/api/hooks'
 import * as model from '@/api/model'
 import { getAgentSchema } from '@/api/runtime'
 import { qk } from '@/api/queryKeys'
-import { AGENT_TOOL_NAMES, type Agent, type Lens } from '@/api/types'
+import { AGENT_TOOL_NAMES, type Agent, type Lens, type RuntimeSkill } from '@/api/types'
 import { AiChangedMark, useAssistantPanel, useDraftFill, type DraftTarget } from '@/assistants'
 import { AgentChat } from '@/components/assistants/agents/AgentChat'
 import { Badge } from '@/components/ui/badge'
@@ -29,6 +29,7 @@ import {
 } from './assistants/assistantModel'
 import { useAssistantLeaveGuard } from './assistants/useAssistantLeaveGuard'
 import { invalidateModeling, isValidLensResourceKey } from './lib'
+import { affordanceLabel, agentAffordances, missingAffordances } from './skills/affordances'
 
 const TAB = 'agents'
 const PARAM = 'agent'
@@ -200,6 +201,12 @@ function AgentPage({ ontologyKey, lensKey, aiEnabled, existingKeys, agent, onSav
   }
   const toggleTool = (tool: string, on: boolean) =>
     edit((d) => ({ tools: on ? [...d.tools, tool] : d.tools.filter((t) => t !== tool) }))
+  const toggleSkill = (skill: string, on: boolean) =>
+    edit((d) => ({ skills: on ? [...d.skills, skill] : d.skills.filter((s) => s !== skill) }))
+  const runtimeSkills = useQuery({
+    queryKey: qk.model(ontologyKey, 'lenses', lensKey, 'skills'),
+    queryFn: () => model.listRuntimeSkills(ontologyKey, lensKey),
+  })
 
   async function save() {
     setBusy(true)
@@ -340,10 +347,75 @@ function AgentPage({ ontologyKey, lensKey, aiEnabled, existingKeys, agent, onSav
               </div>
             )}
           </div>
+          <AgentSkillsField
+            draft={draft}
+            busy={busy}
+            skills={runtimeSkills.data}
+            onAll={(allSkills) => edit(() => ({ allSkills }))}
+            onToggle={toggleSkill}
+          />
         </section>
       </form>
       {dialog}
     </AssistantEditorPage>
+  )
+}
+
+/**
+ * The agent's skill allowlist: every runtime skill of the lens offered to
+ * it, or the chosen ones. A skill whose affordances the agent's tools do
+ * not give — or that writes, which no agent does — is never offered, so it
+ * is shown with what it lacks.
+ */
+function AgentSkillsField({ draft, busy, skills, onAll, onToggle }: {
+  draft: AgentDraft
+  busy: boolean
+  skills: RuntimeSkill[] | undefined
+  onAll: (all: boolean) => void
+  onToggle: (skill: string, on: boolean) => void
+}) {
+  const affordances = agentAffordances(draft.allTools ? null : draft.tools)
+  const lacks = (skill: RuntimeSkill) => missingAffordances(skill.requires, affordances)
+  return (
+    <div className="grid gap-2">
+      <label className="flex items-center gap-2 text-[13px] font-medium">
+        <Switch checked={draft.allSkills} disabled={busy} data-testid="agent-all-skills" onCheckedChange={onAll} />
+        All skills
+      </label>
+      <p className="text-xs text-muted-foreground">
+        The lens's runtime skills this agent may read: their descriptions go with its prompt, and it reads one when a
+        question calls for it. It is offered only those its tools can follow.
+      </p>
+      {skills !== undefined && skills.length === 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="agent-no-lens-skills">This lens has no runtime skills.</p>
+      )}
+      {skills !== undefined && skills.length > 0 && (
+        <div className="grid gap-1.5 rounded-lg border p-3">
+          {skills.map((skill) => {
+            const missing = lacks(skill)
+            return (
+              <label key={skill.key} className="flex items-start gap-2 text-[13px]">
+                <Checkbox
+                  checked={draft.allSkills || draft.skills.includes(skill.key)}
+                  disabled={busy || draft.allSkills}
+                  data-testid={`agent-skill-${skill.key}`}
+                  onCheckedChange={(checked) => onToggle(skill.key, checked === true)}
+                  className="mt-0.5"
+                />
+                <span className="min-w-0">
+                  <span className="font-mono text-xs">{skill.key}</span>
+                  {missing.length > 0 && (
+                    <span className="ml-2 text-xs text-muted-foreground" data-testid={`agent-skill-${skill.key}-not-offered`}>
+                      not offered: needs {missing.map(affordanceLabel).join(', ')}
+                    </span>
+                  )}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      )}
+    </div>
   )
 }
 

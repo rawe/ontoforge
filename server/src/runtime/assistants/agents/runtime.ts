@@ -112,13 +112,13 @@ export async function runAgentChat(
 
   const toolNames = resolveChatToolNames(agentConfig, store);
   // The skills the agent is offered: their catalog is state beside the
-  // schema, and read_skill reads one.
+  // schema, even when empty, and read_skill reads one.
   const skills = agentSkills(agentConfig, toolNames, loaded.runtimeSkills);
   const catalog = skillCatalog(skills);
   const readSkill = readSkillTool(skills);
   const model = requireLanguageModel();
   const { reply } = await runToolLoop({
-    kind: "agent", instructions, state: catalog === null ? [schema] : [schema, catalog], context: [],
+    kind: "agent", instructions, state: [schema, catalog], context: [],
     tools: [...buildTools(lensKey, store, toolNames), ...(readSkill === null ? [] : [readSkill])],
     ctx: new TurnEntities(loaded.scoped), model,
   }, message, thread, execution);

@@ -4,12 +4,17 @@
  * its tools give (`runtime/affordances.ts`), an agent's write access being
  * `none` — narrowed to its skill allowlist.
  *
- * The agent reads them the way a skill is meant to be read: their keys and
- * descriptions as a catalog in its state, and the content of one only when
- * it asks for it, with `read_skill`. Neither exists for an agent offered
- * no skill. The catalog is state, so a later turn whose catalog changed
- * is told so (`assistants/loop.ts`).
+ * The agent reads them the way a skill is meant to be read: their keys,
+ * descriptions and versions as a catalog in its state, and the content of
+ * one only when it asks for it, with `read_skill`. The catalog is state, so
+ * a later turn whose catalog changed is told so (`assistants/loop.ts`): a
+ * skill whose content changed shows a new version, and an agent offered no
+ * skill still has the catalog, saying there is none, so a skill withdrawn
+ * mid-thread is withdrawn in the conversation too. `read_skill` exists only
+ * while a skill is offered.
  */
+
+import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
@@ -34,14 +39,20 @@ export function agentSkills(
   return offeredSkills(runtimeSkills, affordancesOf(toolNames, "none"), agentConfig.skills);
 }
 
+/** A short digest of a skill's content: it changes whenever the content does. */
+export const skillVersion = (skill: RuntimeSkill): string =>
+  createHash("sha256").update(skill.content).digest("hex").slice(0, 8);
+
 /** The catalog the agent chooses a skill from: each key with its
- * description. Null when the agent is offered none. */
-export function skillCatalog(skills: readonly RuntimeSkill[]): ContextBlock | null {
-  if (skills.length === 0) return null;
+ * description and version, or that there is none. */
+export function skillCatalog(skills: readonly RuntimeSkill[]): ContextBlock {
+  if (skills.length === 0) {
+    return { label: "Skills", source: "the guides the lens's designers wrote", text: "None: no skill is offered." };
+  }
   return {
     label: "Skills",
-    source: "the guides the lens's designers wrote, which read_skill reads",
-    text: skills.map((skill) => `- ${skill.key}: ${skill.description}`).join("\n"),
+    source: "the guides the lens's designers wrote, which read_skill reads; a skill read at another version is outdated",
+    text: skills.map((skill) => `- ${skill.key}: ${skill.description} [version ${skillVersion(skill)}]`).join("\n"),
   };
 }
 
@@ -56,15 +67,15 @@ export function readSkillTool(skills: readonly RuntimeSkill[]): Tool<TurnEntitie
       "Read a skill: a guide the designers of this lens wrote for working with its data — where to start, " +
       "which search or query to run, how to read the results. The Skills block lists the skills you may " +
       "read, each key with what it helps with and when to use it. Read one when it fits the question, " +
-      "before your other calls, and follow it with the tools you have. Answers {key, content}, the " +
-      "content as Markdown.",
+      "before your other calls, and follow it with the tools you have. Read it again when the Skills block " +
+      "shows a new version. Answers {key, version, content}, the content as Markdown.",
     input: z.strictObject({
       key: z.enum(keys).describe("The key of a skill the Skills block lists."),
     }),
     run: async (args) => {
       const skill = byKey.get(args.key as string);
       if (skill === undefined) throw new NotFoundError(`Skill '${String(args.key)}' not found. Skills: ${keys.join(", ")}`);
-      return fitValue({ key: skill.key, content: skill.content }, RESULT_CHARACTERS).value;
+      return fitValue({ key: skill.key, version: skillVersion(skill), content: skill.content }, RESULT_CHARACTERS).value;
     },
     expected: (error) =>
       error instanceof NotFoundError || error instanceof ValidationError ? { error: error.message } : undefined,

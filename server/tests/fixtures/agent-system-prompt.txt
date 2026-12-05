@@ -37,3 +37,7 @@ Relation types:
     - since: date
   - belongs_to: department -> company
 </context>
+
+<context label="Skills" source="the guides the lens's designers wrote">
+None: no skill is offered.
+</context>

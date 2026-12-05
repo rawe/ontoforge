@@ -130,13 +130,16 @@ wrote for working with the lens's data.
   reads none. Each key follows the runtime skill key rule and appears once; a key the lens
   holds no skill under names nothing, and stays allowed: it takes effect once such a skill
   exists.
-- **The catalog.** The offered skills' keys and descriptions go to the model as state
-  beside the schema. Like the schema, a later turn whose catalog changed is told so before
-  its message ([threads](threads.md)).
+- **The catalog.** The offered skills' keys, descriptions and versions go to the model as
+  state beside the schema; a skill's version is a short digest of its content. Like the
+  schema, a later turn whose catalog changed is told so before its message
+  ([threads](threads.md)): an edited skill shows a new version, which tells the agent that
+  a copy it read earlier is outdated. An agent offered no skill still has the catalog,
+  saying there is none, so a thread whose last skill was withdrawn learns it too.
 - **`read_skill`.** An agent offered a skill has one more tool, outside the grantable
   ten: it reads one offered skill's content by key, bounded like every
-  [result](#result-size). A key not offered goes back to the model as the call's error. An
-  agent offered no skill has neither the catalog nor the tool.
+  [result](#result-size). It answers the key, the version and the content. A key not offered
+  goes back to the model as the call's error. An agent offered no skill has no such tool.
 
 ## Tools
 

@@ -42,6 +42,9 @@ export interface AgentConfig {
   systemPrompt: string | null;
   /** Allowlist of grantable tool names; `null` = all available. */
   tools: string[] | null;
+  /** Allowlist of runtime skill keys, a filter on the skills offered to
+   * the agent (`runtime/affordances.ts`); `null` = every one offered. */
+  skills: string[] | null;
 }
 
 /** One declared saved-query parameter (always a scalar). */
@@ -84,13 +87,15 @@ export interface SavedQueryConfig {
 
 /** The implicit default agent: `_default`-keyed (no configurable key may
  * begin with an underscore, so it can never be shadowed), undeletable,
- * no prompt of its own, unrestricted tools; its description is fixed. */
+ * no prompt of its own, unrestricted tools and skills; its description is
+ * fixed. */
 export const DEFAULT_AGENT_CONFIG: AgentConfig = {
   key: "_default",
   name: "Default",
   description: "Uses every read-only tool on this lens to answer.",
   systemPrompt: null,
   tools: null,
+  skills: null,
 };
 
 /** The API base the chat client sends to: an Ollama host with `/v1`

@@ -453,10 +453,10 @@ describe("authorization with authentication on", () => {
 
   it("a Reader reads its lens's runtime skills on the runtime and a ruleset mount; never another lens's", async () => {
     const skills = (lens: string) => `${fair}/model/lenses/${lens}/skills`;
-    expect((await as("alice", "PUT", `${skills("visitor")}/tour`, { description: "d", content: "c" })).status).toBe(403);
-    expect((await as("creator", "PUT", `${skills("visitor")}/tour`, { description: "Visitor tour.", content: "Visitor body." })).status).toBe(201);
-    expect((await as("creator", "PUT", `${skills("staff")}/tour`, { description: "Staff tour.", content: "Staff body." })).status).toBe(201);
-    expect((await as("creator", "PUT", `${skills("staff")}/staff-only`, { description: "Staff only.", content: "Secret." })).status).toBe(201);
+    expect((await as("alice", "PUT", `${skills("visitor")}/tour`, { description: "d", requires: [], content: "c" })).status).toBe(403);
+    expect((await as("creator", "PUT", `${skills("visitor")}/tour`, { description: "Visitor tour.", requires: [], content: "Visitor body." })).status).toBe(201);
+    expect((await as("creator", "PUT", `${skills("staff")}/tour`, { description: "Staff tour.", requires: [], content: "Staff body." })).status).toBe(201);
+    expect((await as("creator", "PUT", `${skills("staff")}/staff-only`, { description: "Staff only.", requires: [], content: "Secret." })).status).toBe(201);
     expect((await as("creator", "PUT", `${fair}/runtime/rulesets/skills-r`, { writeAccess: "none" })).status).toBe(200);
     // The maintenance list is a read of the lens's design.
     expect(((await as("alice", "GET", skills("visitor"))).body as Json[]).map((s) => s.key)).toEqual(["tour"]);

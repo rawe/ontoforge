@@ -1,8 +1,8 @@
 /**
  * Runtime-skill modeling endpoints over mocked stores: list, read, upsert
  * and delete by key; the key rule (the Agent Skill name rule), the
- * description's 1 to 1024 characters and non-empty content, every
- * violation reported together.
+ * description's 1 to 1024 characters, the required affordances and
+ * non-empty content, every violation reported together.
  */
 
 import type { FastifyInstance } from "fastify";
@@ -30,6 +30,7 @@ const STORED = {
   runtimeSkillId: "rs-1",
   key: "find-people",
   description: "Find people by name or role.",
+  requires: ["entities", "search"],
   content: "# Find people\n",
   createdAt: NOW,
   updatedAt: NOW,
@@ -38,6 +39,7 @@ const STORED = {
 const RESPONSE = {
   key: "find-people",
   description: "Find people by name or role.",
+  requires: ["entities", "search"],
   content: "# Find people\n",
   createdAt: NOW.toISOString(),
   updatedAt: NOW.toISOString(),
@@ -62,7 +64,7 @@ beforeEach(() => {
   holder.store.getLensByKey.mockResolvedValue(MOCK_LENS);
 });
 
-async function put(key: string, body: Row = { description: STORED.description, content: STORED.content }) {
+async function put(key: string, body: Row = { description: STORED.description, requires: STORED.requires, content: STORED.content }) {
   return app.inject({ method: "PUT", url: `${URL}/${key}`, payload: body });
 }
 
@@ -101,13 +103,15 @@ describe("list and read", () => {
 });
 
 describe("upsert", () => {
-  it("create answers 201 and stores key, description and content in the lens", async () => {
+  it("create answers 201 and stores key, description, requires and content in the lens", async () => {
     holder.store.upsertRuntimeSkill.mockResolvedValue([STORED, true]);
     const res = await put("find-people");
     expect(res.statusCode, res.body).toBe(201);
     expect(res.json()).toEqual(RESPONSE);
-    const [lensId, , key, description, content] = holder.store.upsertRuntimeSkill.mock.calls[0]!;
-    expect([lensId, key, description, content]).toEqual(["lens-1", "find-people", STORED.description, STORED.content]);
+    const [lensId, , key, description, requires, content] = holder.store.upsertRuntimeSkill.mock.calls[0]!;
+    expect([lensId, key, description, requires, content]).toEqual(
+      ["lens-1", "find-people", STORED.description, STORED.requires, STORED.content],
+    );
     expect(holder.store.changeDesign).toHaveBeenCalled();
   });
 
@@ -133,18 +137,21 @@ describe("upsert", () => {
   it("accepts a key of digits and one of 64 characters", async () => {
     holder.store.upsertRuntimeSkill.mockResolvedValue([STORED, true]);
     expect((await put("123")).statusCode).toBe(201);
+    expect((await put("knowledge", { description: "d", requires: [], content: "c" })).statusCode).toBe(201);
     expect((await put("a".repeat(64))).statusCode).toBe(201);
   });
 
-  it("refuses an empty description, one over 1024 characters and empty content, every violation together", async () => {
-    const res = await put("Bad_Key", { description: "", content: "" });
+  it("refuses an empty description, one over 1024 characters, unknown or repeated affordances and empty content, every violation together", async () => {
+    const res = await put("Bad_Key", { description: "", requires: ["entities", "read", "entities"], content: "" });
     expect(res.statusCode).toBe(422);
     expect(errorsOf(res)).toEqual([
       expect.stringContaining("Invalid runtime skill key 'Bad_Key'"),
       "description must be 1 to 1024 characters",
+      expect.stringContaining("requires names unknown affordance(s): 'read'. Valid affordances: entities, documents"),
+      "requires names an affordance more than once: 'entities'",
       "content must not be empty",
     ]);
-    expect(errorsOf(await put("long", { description: "x".repeat(1025), content: "c" }))).toEqual([
+    expect(errorsOf(await put("long", { description: "x".repeat(1025), requires: [], content: "c" }))).toEqual([
       "description must be 1 to 1024 characters",
     ]);
     expect(holder.store.upsertRuntimeSkill).not.toHaveBeenCalled();
@@ -152,12 +159,18 @@ describe("upsert", () => {
 
   it("counts the description in characters, not UTF-16 units", async () => {
     holder.store.upsertRuntimeSkill.mockResolvedValue([STORED, true]);
-    expect((await put("emoji", { description: "😀".repeat(1024), content: "c" })).statusCode).toBe(201);
+    expect((await put("emoji", { description: "😀".repeat(1024), requires: [], content: "c" })).statusCode).toBe(201);
   });
 
   it("a body without content is refused at the request shape", async () => {
-    const res = await put("find-people", { description: "d" });
+    const res = await put("find-people", { description: "d", requires: [] });
     expect(res.statusCode).toBe(422);
+  });
+
+  it("a body without requires is refused at the request shape: a skill states what it needs", async () => {
+    const res = await put("find-people", { description: "d", content: "c" });
+    expect(res.statusCode).toBe(422);
+    expect(holder.store.upsertRuntimeSkill).not.toHaveBeenCalled();
   });
 });
 

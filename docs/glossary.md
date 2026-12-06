@@ -292,9 +292,15 @@ query without composing one.
 **Search profile** — a search tree stored under a key in a lens, `$query` marking where a
 caller's query text goes. See [capabilities/search-profiles.md](capabilities/search-profiles.md).
 
-**Runtime skill** — a guide kept under a key in a lens, with a description and Markdown
-content, that the lens's runtime MCP mounts publish as a skill. See
+**Runtime skill** — a guide kept under a key in a lens, with a description, the
+affordances it requires and Markdown content, that the lens's runtime MCP mounts publish
+as a skill and its agents may read. See
 [capabilities/runtime-skills.md](capabilities/runtime-skills.md).
+
+**Affordance** — one thing a consumer of runtime skills, a runtime MCP connection or an
+agent, can do: a family of read tools, or an operation of write access. A runtime skill
+is offered only to a consumer with every affordance it requires. See
+[capabilities/runtime-skills.md](capabilities/runtime-skills.md#affordances).
 
 ### Assistants
 

@@ -5,7 +5,9 @@
  * content. Only the mount's own lens is reachable: a key another lens holds
  * is not served, nor a built-in skill. A lens without skills lists none,
  * every role level reads them, and a ruleset mount serves the same skills
- * once its ruleset exists.
+ * once its ruleset exists. A skill is served only where the connection has
+ * every affordance it requires: the writing ones follow the lower of the
+ * ruleset's level and the caller's role.
  */
 
 import { createHash } from "node:crypto";
@@ -35,10 +37,20 @@ const { runtimeSkillMarkdown } = await import("../../src/mcp/runtimeSkills.js");
 const GUIDE: RuntimeSkill = {
   key: "find-people",
   description: 'Find people: by "name" or role.\nUse it before list_entities.',
+  requires: ["entities", "search"],
   content: "# Find people\n\nSearch first, then read.\n",
 };
-const NUMBER: RuntimeSkill = { key: "123", description: "true", content: "Numbers stay text." };
-const ELSEWHERE: RuntimeSkill = { key: "only-elsewhere", description: "Another lens's skill.", content: "Not here." };
+const NUMBER: RuntimeSkill = { key: "123", description: "true", requires: [], content: "Numbers stay text." };
+const ELSEWHERE: RuntimeSkill = { key: "only-elsewhere", description: "Another lens's skill.", requires: [], content: "Not here." };
+
+/** One skill per rung of write access, and one that only reads. */
+const writing = (key: string, requires: RuntimeSkill["requires"]): RuntimeSkill => ({
+  key, description: `Needs ${requires.join(", ")}.`, requires, content: key,
+});
+const READS = writing("read-people", ["entities", "query", "savedQueries", "searchProfiles", "documents"]);
+const PROPOSES = writing("propose-change", ["entities", "stage"]);
+const COMMITS = writing("commit-change", ["stage", "commit"]);
+const WRITES = writing("write-directly", ["write"]);
 
 /** Lens `all` holds GUIDE and NUMBER, lens `other` a namesake of GUIDE and
  * ELSEWHERE, lens `empty` nothing. */
@@ -46,7 +58,10 @@ const SKILLS: Record<string, RuntimeSkill[]> = {
   all: [NUMBER, GUIDE],
   other: [{ ...GUIDE, description: "The other lens's namesake.", content: "Other body." }, ELSEWHERE],
   empty: [],
+  writes: [READS, PROPOSES, COMMITS, WRITES],
 };
+
+const RULESETS: Record<string, WriteAccess> = { "agent-a": "none", proposer: "propose", trusted: "full" };
 
 let client: Client | undefined;
 
@@ -65,7 +80,7 @@ beforeEach(() => {
     (SKILLS[lensKey] ?? []).map((skill) => ({ ...skill })),
   );
   holder.store.rulesetStore.get.mockImplementation(async (key: string) =>
-    key === "agent-a" ? { key, anchor: null, anchorFound: false, writeAccess: "none" } : null,
+    key in RULESETS ? { key, anchor: null, anchorFound: false, writeAccess: RULESETS[key] } : null,
   );
 });
 
@@ -157,5 +172,46 @@ describe("a runtime server", () => {
     await expect(skills.list()).rejects.toThrow(/Ruleset 'ghost' not found/);
     const unknown = await connect("ghost");
     await expect(unknown.list()).rejects.toThrow(/Lens 'ghost' not found/);
+  });
+});
+
+describe("the affordances a connection has", () => {
+  const names = async (skills: SkillsClient) => (await skills.list()).skills.map((skill) => skill.frontmatter.name);
+
+  it("the plain lens at full write access is offered every skill: it reads, stages, commits and writes", async () => {
+    expect(await names(await connect("writes"))).toEqual(
+      ["commit-change", "propose-change", "read-people", "write-directly"],
+    );
+  });
+
+  it.each<[string, WriteAccess, string[]]>([
+    ["a Reader", "none", ["read-people"]],
+    ["a Proposer", "propose", ["propose-change", "read-people"]],
+  ])("the plain lens offers %s only what its role can do", async (_label, role, offered) => {
+    expect(await names(await connect("writes", undefined, role))).toEqual(offered);
+  });
+
+  it.each<[string, WriteAccess, string[]]>([
+    ["agent-a", "full", ["read-people"]],
+    ["proposer", "full", ["propose-change", "read-people"]],
+    ["trusted", "full", ["commit-change", "propose-change", "read-people", "write-directly"]],
+    // The lower of the ruleset's level and the role decides.
+    ["trusted", "propose", ["propose-change", "read-people"]],
+  ])("a ruleset mount with ruleset '%s' and role level %s offers what both allow", async (ruleset, role, offered) => {
+    const binding: Binding = { rulesetKey: ruleset, writeAccess: RULESETS[ruleset]! };
+    expect(await names(await connect("writes", binding, role))).toEqual(offered);
+  });
+
+  it("a skill not offered is not served by its URI either", async () => {
+    const skills = await connect("writes", { rulesetKey: "proposer", writeAccess: "propose" });
+    await expect(skills.get("skill://commit-change/SKILL.md")).rejects.toThrow(/No skill is served/);
+    await expect(client!.readResource({ uri: "skill://write-directly/SKILL.md" })).rejects.toThrow(/not found/i);
+  });
+
+  it("reads the ruleset's level afresh: a ruleset lowered later offers less", async () => {
+    const skills = await connect("writes", { rulesetKey: "trusted", writeAccess: "full" });
+    expect(await names(skills)).toHaveLength(4);
+    holder.store.rulesetStore.get.mockResolvedValue({ key: "trusted", anchor: null, anchorFound: false, writeAccess: "none" });
+    expect(await names(skills)).toEqual(["read-people"]);
   });
 });

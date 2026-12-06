@@ -481,6 +481,8 @@ export interface ModelingStore {
     description: string | null,
     systemPrompt: string | null,
     tools: string[] | null,
+    /** The skill allowlist; null: every skill offered to the agent. */
+    skills: string[] | null,
   ): Promise<[Row, boolean]>;
 
   listAgentsForExport(lensId: string): Promise<Row[]>;
@@ -533,8 +535,8 @@ export interface ModelingStore {
   // Runtime skills
   // ------------------------------------------------------------------
 
-  /** A lens's runtime skills, by key: key, description, content,
-   * timestamps. */
+  /** A lens's runtime skills, by key: key, description, requires,
+   * content, timestamps. */
   listRuntimeSkills(lensId: string): Promise<Row[]>;
 
   /** Upsert on the lens and key. */
@@ -543,6 +545,7 @@ export interface ModelingStore {
     runtimeSkillId: string,
     key: string,
     description: string,
+    requires: string[],
     content: string,
   ): Promise<[Row, boolean]>;
 
@@ -654,7 +657,7 @@ export interface RuntimeStore {
    * as stored. */
   getSearchProfiles(lensKey: string): Promise<Row[]>;
 
-  /** A lens's runtime skills, by key: key, description and content. */
+  /** A lens's runtime skills, by key: key, description, requires and content. */
   getRuntimeSkills(lensKey: string): Promise<Row[]>;
 
   // ------------------------------------------------------------------

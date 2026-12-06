@@ -152,14 +152,16 @@
                             "execute_query",
                             "get_entity",
                             "search"
-                        ]
+                        ],
+                        "skills": []
                     },
                     {
                         "key": "unrestricted",
                         "name": "Unrestricted",
                         "description": null,
                         "systemPrompt": null,
-                        "tools": null
+                        "tools": null,
+                        "skills": []
                     }
                 ],
                 "retrievers": [],

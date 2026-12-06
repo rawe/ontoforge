@@ -5,13 +5,14 @@ import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import * as model from '@/api/model'
 import { qk } from '@/api/queryKeys'
-import type { Lens, RuntimeSkill } from '@/api/types'
+import type { Affordance, Lens, RuntimeSkill } from '@/api/types'
 import { EmptyState } from '@/components/EmptyState'
 import { DocumentEditor } from '@/components/schema/DocumentEditor'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { ASSISTANT_STATUS_TEXT, assistantErrorLines, assistantStatus } from './assistants/assistantModel'
 import { useAssistantLeaveGuard } from './assistants/useAssistantLeaveGuard'
 import { invalidateModeling } from './lib'
+import { AFFORDANCES, READ_AFFORDANCES, WRITE_AFFORDANCES, affordanceLabel, type AffordanceInfo } from './skills/affordances'
 import { RuntimeSkillExplainerButton } from './skills/RuntimeSkillExplainer'
 import {
   MAX_SKILL_DESCRIPTION_LENGTH, SKILL_NEW, characters, skillContentProblem, skillDescriptionProblem, skillKeyProblem,
@@ -129,6 +131,9 @@ export function RuntimeSkillsTab({ ontologyKey, lens }: { ontologyKey: string; l
             >
               <span className="font-mono text-[13px] font-semibold">{skill.key}</span>
               <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{skill.description}</p>
+              <p className="mt-2 text-[11px] text-muted-foreground" data-testid={`skill-card-${skill.key}-requires`}>
+                {skill.requires.length === 0 ? 'Requires nothing' : `Requires ${skill.requires.map(affordanceLabel).join(', ')}`}
+              </p>
             </button>
           ))}
         </div>
@@ -157,6 +162,7 @@ function RuntimeSkillPage({ ontologyKey, lensKey, existingKeys, skill, onSaved, 
   const isNew = skill === null
   const [key, setKey] = useState(skill?.key ?? '')
   const [description, setDescription] = useState(skill?.description ?? '')
+  const [requires, setRequires] = useState<Affordance[]>(skill?.requires ?? [])
   const [content, setContent] = useState(skill?.content ?? '')
   // A required field's "empty" message waits until the field was edited.
   const [touched, setTouched] = useState<{ description?: boolean; content?: boolean }>({})
@@ -165,9 +171,11 @@ function RuntimeSkillPage({ ontologyKey, lensKey, existingKeys, skill, onSaved, 
   const [failed, setFailed] = useState<'save' | 'delete'>('save')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
+  const sameRequires = (other: readonly Affordance[]) =>
+    other.length === requires.length && other.every((a) => requires.includes(a))
   const dirty = isNew
-    ? key !== '' || description !== '' || content !== ''
-    : description !== skill.description || content !== skill.content
+    ? key !== '' || description !== '' || content !== '' || requires.length > 0
+    : description !== skill.description || content !== skill.content || !sameRequires(skill.requires)
   const keyProblem = isNew ? skillKeyProblem(key, existingKeys) : undefined
   const descriptionProblem = skillDescriptionProblem(description)
   const contentProblem = skillContentProblem(content)
@@ -183,7 +191,9 @@ function RuntimeSkillPage({ ontologyKey, lensKey, existingKeys, skill, onSaved, 
     setBusy(true)
     setErrors([])
     try {
-      const saved = await model.upsertRuntimeSkill(ontologyKey, lensKey, key, { description, content })
+      // In the vocabulary's order, whatever order they were ticked in.
+      const ordered = AFFORDANCES.map((a) => a.key).filter((a) => requires.includes(a))
+      const saved = await model.upsertRuntimeSkill(ontologyKey, lensKey, key, { description, requires: ordered, content })
       toast.success(isNew ? `Runtime skill "${saved.key}" created` : `Runtime skill "${saved.key}" saved`)
       if (isNew) leave(() => onSaved(saved))
       else onSaved(saved)
@@ -231,6 +241,7 @@ function RuntimeSkillPage({ ontologyKey, lensKey, existingKeys, skill, onSaved, 
               disabled={!dirty || busy}
               onClick={() => {
                 setDescription(skill.description)
+                setRequires(skill.requires)
                 setContent(skill.content)
                 setTouched({})
                 setErrors([])
@@ -295,6 +306,11 @@ function RuntimeSkillPage({ ontologyKey, lensKey, existingKeys, skill, onSaved, 
             </div>
             {showDescriptionProblem && <p className="text-xs text-destructive" data-testid="skill-description-problem">{descriptionProblem}</p>}
           </div>
+          <RequiresField
+            value={requires}
+            disabled={busy}
+            onChange={(next) => { setRequires(next); setErrors([]) }}
+          />
           <div className="grid gap-1.5">
             <Label htmlFor="skill-content">Content</Label>
             <DocumentEditor
@@ -328,6 +344,50 @@ function RuntimeSkillPage({ ontologyKey, lensKey, existingKeys, skill, onSaved, 
         </AlertDialogContent>
       </AlertDialog>
       {dialog}
+    </div>
+  )
+}
+
+/**
+ * What the skill requires: it is offered only to a connection or agent
+ * that has every affordance ticked. None ticked: it needs nothing and is
+ * offered to every one.
+ */
+function RequiresField({ value, disabled, onChange }: {
+  value: Affordance[]
+  disabled: boolean
+  onChange: (value: Affordance[]) => void
+}) {
+  const toggle = (key: Affordance, on: boolean) => onChange(on ? [...value, key] : value.filter((a) => a !== key))
+  const group = (title: string, items: readonly AffordanceInfo[]) => (
+    <div className="grid gap-1.5">
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      {items.map((item) => (
+        <label key={item.key} className="flex items-center gap-2 text-[13px]">
+          <Checkbox
+            checked={value.includes(item.key)}
+            disabled={disabled}
+            data-testid={`skill-requires-${item.key}`}
+            onCheckedChange={(checked) => toggle(item.key, checked === true)}
+          />
+          <span>{item.label}</span>
+          <span className="text-xs text-muted-foreground">{item.hint}</span>
+        </label>
+      ))}
+    </div>
+  )
+  return (
+    <div className="grid gap-1.5">
+      <Label>Requires</Label>
+      <div className="grid gap-4 rounded-lg border p-3 sm:grid-cols-2">
+        {group('Reading', READ_AFFORDANCES)}
+        {group('Writing', WRITE_AFFORDANCES)}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        What following the guide takes. The skill is offered only to MCP connections and agents that can do all of it:
+        a read-only connection never sees a skill that stages, and agents only read. Tick nothing for a guide that
+        needs no tool, such as a glossary.
+      </p>
     </div>
   )
 }

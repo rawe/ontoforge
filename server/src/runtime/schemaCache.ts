@@ -287,6 +287,7 @@ export async function loadSchemaUncached(
       description: (row.description as string | undefined) ?? null,
       systemPrompt: (row.systemPrompt as string | undefined) ?? null,
       tools: withoutFormerTools((row.tools as string[] | undefined) ?? null),
+      skills: (row.skills as string[] | null | undefined) ?? null,
     };
   }
 
@@ -311,6 +312,7 @@ export async function loadSchemaUncached(
     runtimeSkills[row.key as string] = {
       key: row.key as string,
       description: row.description as string,
+      requires: ((row.requires as string[] | null | undefined) ?? []) as RuntimeSkill["requires"],
       content: row.content as string,
     };
   }

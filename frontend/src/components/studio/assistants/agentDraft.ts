@@ -7,7 +7,7 @@
 import type { Agent, AgentInput } from '@/api/types'
 import { deriveKey } from '../modeling/schemaKeys.ts'
 
-/** What the editor changes of an agent; `tools` is kept while "All tools" is on. */
+/** What the editor changes of an agent; `tools` is kept while "All tools" is on, `skills` while "All skills" is. */
 export interface AgentDraft {
   /** A new agent's key; a saved one's, fixed. */
   key: string
@@ -18,6 +18,9 @@ export interface AgentDraft {
   systemPrompt: string
   allTools: boolean
   tools: string[]
+  /** Every runtime skill offered to the agent; a new agent starts with none. */
+  allSkills: boolean
+  skills: string[]
 }
 
 export function draftOf(agent: Agent | null): AgentDraft {
@@ -29,6 +32,8 @@ export function draftOf(agent: Agent | null): AgentDraft {
     systemPrompt: agent?.systemPrompt ?? '',
     allTools: agent?.tools == null,
     tools: agent?.tools ?? [],
+    allSkills: agent !== null && agent.skills === null,
+    skills: agent?.skills ?? [],
   }
 }
 
@@ -64,8 +69,11 @@ export const toolChoiceValid = (draft: AgentDraft, saved: AgentDraft): boolean =
 
 export function sameDraft(a: AgentDraft, b: AgentDraft): boolean {
   return a.key === b.key && a.name === b.name && a.description === b.description && a.systemPrompt === b.systemPrompt
-    && a.allTools === b.allTools && (a.allTools || (a.tools.length === b.tools.length && a.tools.every((t) => b.tools.includes(t))))
+    && a.allTools === b.allTools && (a.allTools || sameSet(a.tools, b.tools))
+    && a.allSkills === b.allSkills && (a.allSkills || sameSet(a.skills, b.skills))
 }
+
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x))
 
 export function toInput(draft: AgentDraft): AgentInput {
   return {
@@ -73,5 +81,6 @@ export function toInput(draft: AgentDraft): AgentInput {
     description: draft.description.trim() === '' ? null : draft.description.trim(),
     systemPrompt: draft.systemPrompt.trim() === '' ? null : draft.systemPrompt,
     tools: draft.allTools ? null : draft.tools,
+    skills: draft.allSkills ? null : draft.skills,
   }
 }

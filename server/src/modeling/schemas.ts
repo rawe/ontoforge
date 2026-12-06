@@ -198,6 +198,8 @@ export const AgentConfigUpsert = z.object({
   description: z.string().nullable().optional(),
   systemPrompt: z.string().nullable().optional(),
   tools: z.array(z.string()).nullable().optional(),
+  // The skill allowlist: absent is an empty list, null every skill offered.
+  skills: z.array(z.string()).nullable().optional(),
 });
 
 export const AgentConfigResponse = z.object({
@@ -206,6 +208,7 @@ export const AgentConfigResponse = z.object({
   description: z.string().nullable(),
   systemPrompt: z.string().nullable(),
   tools: z.array(z.string()).nullable(),
+  skills: z.array(z.string()).nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -314,12 +317,14 @@ export const SearchProfileResponse = z.object({
  * rules are checked by the service, shared by every entrance. */
 export const RuntimeSkillUpsert = z.object({
   description: z.string(),
+  requires: z.array(z.string()),
   content: z.string(),
 });
 
 export const RuntimeSkillResponse = z.object({
   key: z.string(),
   description: z.string(),
+  requires: z.array(z.string()),
   content: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -399,6 +404,9 @@ export const ExportAgent = z.object({
   description: z.string().nullable().optional(),
   systemPrompt: z.string().nullable().optional(),
   tools: z.array(z.string()).nullable().optional(),
+  // Absent (a file written before skills): import gives it no skill, as
+  // the agent had.
+  skills: z.array(z.string()).nullable().optional(),
 });
 
 export const ExportSavedQueryParameter = z.object({
@@ -445,6 +453,8 @@ export const ExportSearchProfile = z.object({
 export const ExportRuntimeSkill = z.object({
   key: z.string(),
   description: z.string(),
+  // Absent (a file written before affordances): requires nothing.
+  requires: z.array(z.string()).default([]),
   content: z.string(),
 });
 

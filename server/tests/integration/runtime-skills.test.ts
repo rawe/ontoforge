@@ -33,8 +33,14 @@ async function inject(method: "GET" | "PUT" | "POST" | "DELETE", url: string, pa
 
 const skillsUrl = (lensKey: string, ontologyKey = "test_ont") => `${modelPrefix(ontologyKey)}/lenses/${lensKey}/skills`;
 
-const put = (lensKey: string, key: string, description: string, content: string, ontologyKey = "test_ont") =>
-  inject("PUT", `${skillsUrl(lensKey, ontologyKey)}/${key}`, { description, content });
+const put = (
+  lensKey: string,
+  key: string,
+  description: string,
+  content: string,
+  ontologyKey = "test_ont",
+  requires: string[] = [],
+) => inject("PUT", `${skillsUrl(lensKey, ontologyKey)}/${key}`, { description, requires, content });
 
 /** Key and content of each listed skill. */
 async function listed(lensKey: string, ontologyKey = "test_ont"): Promise<[unknown, unknown][]> {
@@ -84,7 +90,7 @@ describe("modeling REST", () => {
   it("creates (201), reads, replaces (200) and deletes (204) a skill by key", async () => {
     const created = await put("test_lens", "find-people", "Find people.", "# Find people\n");
     expect(created.statusCode, JSON.stringify(created.body)).toBe(201);
-    expect(created.body).toMatchObject({ key: "find-people", description: "Find people.", content: "# Find people\n" });
+    expect(created.body).toMatchObject({ key: "find-people", description: "Find people.", requires: [], content: "# Find people\n" });
 
     const replaced = await put("test_lens", "find-people", "Find people by role.", "# Find people\n\nBy role.\n");
     expect(replaced.statusCode).toBe(200);
@@ -100,10 +106,10 @@ describe("modeling REST", () => {
     expect(await listed("test_lens")).toEqual([]);
   });
 
-  it("refuses a key outside the Agent Skill name rule, an over-long description and empty content", async () => {
-    const res = await put("test_lens", "find_people", "x".repeat(1025), "");
+  it("refuses a key outside the Agent Skill name rule, an over-long description, an unknown affordance and empty content", async () => {
+    const res = await put("test_lens", "find_people", "x".repeat(1025), "", "test_ont", ["read"]);
     expect(res.statusCode).toBe(422);
-    expect((((res.body as Row).error as Row).details as Row).errors).toHaveLength(3);
+    expect((((res.body as Row).error as Row).details as Row).errors).toHaveLength(4);
     expect(await listed("test_lens")).toEqual([]);
   });
 
@@ -141,26 +147,27 @@ describe("modeling MCP", () => {
         lens_key: "test_lens",
         key: "by-mcp",
         description: "Set over MCP.",
+        requires: ["entities", "stage"],
         content: "# By MCP\n",
       });
       expect(set.isError, set.content[0]!.text).toBeFalsy();
       expect(JSON.parse(set.content[0]!.text)).toMatchObject({ key: "by-mcp", content: "# By MCP\n", created: true });
-      const again = await call("set_runtime_skill", { lens_key: "test_lens", key: "by-mcp", description: "Again.", content: "# Again\n" });
+      const again = await call("set_runtime_skill", { lens_key: "test_lens", key: "by-mcp", description: "Again.", requires: [], content: "# Again\n" });
       expect(JSON.parse(again.content[0]!.text)).toMatchObject({ description: "Again.", created: false });
 
-      const refused = await call("set_runtime_skill", { lens_key: "test_lens", key: "By_MCP", description: "d", content: "c" });
+      const refused = await call("set_runtime_skill", { lens_key: "test_lens", key: "By_MCP", description: "d", requires: [], content: "c" });
       expect(refused.isError).toBe(true);
       expect(refused.content[0]!.text).toContain("lowercase letters, digits and single hyphens");
 
       const list = await call("list_runtime_skills", { lens_key: "test_lens" });
-      expect(JSON.parse(list.content[0]!.text)).toEqual([{ key: "by-mcp", description: "Again." }]);
+      expect(JSON.parse(list.content[0]!.text)).toEqual([{ key: "by-mcp", description: "Again.", requires: [] }]);
       const got = await call("get_runtime_skill", { lens_key: "test_lens", skill_key: "by-mcp" });
       expect(JSON.parse(got.content[0]!.text)).toMatchObject({ key: "by-mcp", description: "Again.", content: "# Again\n" });
 
       // The export carries the skill; get_schema leaves runtime skills out.
       const lensOf = async (tool: string) =>
         JSON.parse((await call(tool, {})).content[0]!.text).lenses.find((lens: Row) => lens.key === "test_lens");
-      expect((await lensOf("export_schema")).skills).toEqual([{ key: "by-mcp", description: "Again.", content: "# Again\n" }]);
+      expect((await lensOf("export_schema")).skills).toEqual([{ key: "by-mcp", description: "Again.", requires: [], content: "# Again\n" }]);
       expect(await lensOf("get_schema")).not.toHaveProperty("skills");
 
       const deleted = await call("delete_runtime_skill", { lens_key: "test_lens", skill_key: "by-mcp" });
@@ -227,8 +234,8 @@ describe("transfer", () => {
   it("export carries a lens's skills; import into another ontology recreates them", async () => {
     const exported = (await inject("GET", `${MODEL}/export`)).body as { lenses: Row[] };
     const carried = Object.fromEntries(exported.lenses.map((lens) => [lens.key, lens.skills]));
-    expect(carried["hr_view"]).toEqual([{ key: "guide", description: "HR guide, revised.", content: "HR body, revised." }]);
-    expect(carried["test_lens"]).toEqual([{ key: "only-test", description: "Only in test_lens.", content: "Test only." }]);
+    expect(carried["hr_view"]).toEqual([{ key: "guide", description: "HR guide, revised.", requires: [], content: "HR body, revised." }]);
+    expect(carried["test_lens"]).toEqual([{ key: "only-test", description: "Only in test_lens.", requires: [], content: "Test only." }]);
 
     await createOntology(app, "skill_copy");
     const imported = await inject("POST", `${modelPrefix("skill_copy")}/import`, exported);
@@ -263,5 +270,45 @@ describe("transfer", () => {
     ]);
     const after = (await inject("GET", `${modelPrefix("skill_refused")}/export`)).body as Row;
     expect([after.entityTypes, after.lenses]).toEqual([[], []]);
+  });
+});
+
+describe("affordances", () => {
+  it("a runtime mount serves a skill only where it has every affordance the skill requires", async () => {
+    await inject("POST", `${MODEL}/lenses`, { key: "afford", name: "Affordances" });
+    expect((await put("afford", "browse", "Browse.", "Browse.", "test_ont", ["entities"])).statusCode).toBe(201);
+    expect((await put("afford", "propose", "Propose.", "Propose.", "test_ont", ["entities", "stage"])).statusCode).toBe(201);
+    expect((await put("afford", "commit", "Commit.", "Commit.", "test_ont", ["stage", "commit"])).statusCode).toBe(201);
+    expect((await inject("PUT", "/api/ontologies/test_ont/runtime/rulesets/proposer", { writeAccess: "propose" })).statusCode).toBe(200);
+
+    const names = async (path: string) => {
+      const client = await connect(path);
+      try {
+        return (await new SkillsClient(client).list()).skills.map((skill) => skill.frontmatter.name);
+      } finally {
+        await client.close();
+      }
+    };
+    expect(await names(runtimeMount("afford"))).toEqual(["browse", "commit", "propose"]);
+    expect(await names(`${runtimeMount("afford")}/rulesets/proposer`)).toEqual(["browse", "propose"]);
+  });
+
+  it("an agent's skill allowlist is stored, read back and travels with the lens", async () => {
+    const agents = `${MODEL}/lenses/afford/assistants/agents`;
+    expect((await inject("PUT", `${agents}/narrow`, { name: "Narrow", skills: ["browse"] })).statusCode).toBe(201);
+    expect((await inject("PUT", `${agents}/plain`, { name: "Plain" })).statusCode).toBe(201);
+    expect((await inject("PUT", `${agents}/every`, { name: "Every", skills: null })).statusCode).toBe(201);
+    const listedAgents = (await inject("GET", agents)).body as Row[];
+    expect(Object.fromEntries(listedAgents.map((agent) => [agent.key, agent.skills]))).toEqual({
+      narrow: ["browse"], plain: [], every: null,
+    });
+    const exported = (await inject("GET", `${MODEL}/export`)).body as { lenses: Row[] };
+    const afford = exported.lenses.find((lens) => lens.key === "afford")!;
+    expect(((afford.assistants as Row).agents as Row[]).map((agent) => [agent.key, agent.skills])).toEqual(
+      expect.arrayContaining([["narrow", ["browse"]], ["plain", []], ["every", null]]),
+    );
+    expect((afford.skills as Row[]).map((skill) => [skill.key, skill.requires])).toEqual([
+      ["browse", ["entities"]], ["commit", ["stage", "commit"]], ["propose", ["entities", "stage"]],
+    ]);
   });
 });

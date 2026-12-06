@@ -186,6 +186,7 @@ export function ontologyDdlStatements(): string[] {
   tools              text[],     -- NULL = all tools
   created_at         timestamptz NOT NULL DEFAULT now(),
   updated_at         timestamptz NOT NULL DEFAULT now(),
+  skills             text[]      DEFAULT '{}',  -- skill allowlist; NULL = every skill offered
   CONSTRAINT assistant_agent_key_unique UNIQUE (lens_id, key)   -- upsert arbiter
 )`,
 
@@ -227,6 +228,7 @@ export function ontologyDdlStatements(): string[] {
   content          text        NOT NULL,  -- the skill's Markdown body
   created_at       timestamptz NOT NULL DEFAULT now(),
   updated_at       timestamptz NOT NULL DEFAULT now(),
+  requires         text[]      NOT NULL DEFAULT '{}',  -- the affordances it needs
   CONSTRAINT runtime_skill_key_unique UNIQUE (lens_id, key)      -- upsert arbiter
 )`,
 

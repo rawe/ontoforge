@@ -7,9 +7,9 @@
  *
  * Runtime and changeset routes below a lens, plain and below a ruleset,
  * take their operation from the ruleset table (`runtime/writeAccess.ts`
- * `ROUTES`): one classification of what writes. The assistant and
- * decision routes below a lens add their own rows (`LENS_ROUTES`); none
- * of them writes. The runtime reads of a lens's design (`DESIGN_READS`)
+ * `ROUTES`): one classification of what writes. The assistant, decision
+ * and app data routes below a lens add their own rows (`LENS_ROUTES`);
+ * only app data's write, and no changeset stages those. The runtime reads of a lens's design (`DESIGN_READS`)
  * also let the ontology's administrators in.
  *
  * A route without a need is `undefined`: when authentication is on, it
@@ -34,7 +34,7 @@ const MIRROR = `${LENS}/rulesets/:rulesetKey`;
 const MCP_MODEL = "/mcp/ontologies/:ontologyKey/model";
 const MCP_LENS = "/mcp/ontologies/:ontologyKey/runtime/lenses/:lensKey";
 
-/** The routes below a lens that `ROUTES` does not list: assistants and decisions. */
+/** The routes below a lens that `ROUTES` does not list: assistants, decisions and app data. */
 export const LENS_ROUTES: Record<string, Operation> = {
   "GET /ai/assistants/agents": "read",
   "GET /ai/assistants/agent-schema": "read",
@@ -48,6 +48,12 @@ export const LENS_ROUTES: Record<string, Operation> = {
   "POST /ai/assistants/navigators/:assistantKey/chat": "read",
   "GET /ai/assistants/navigators/:assistantKey/threads/:threadId": "read",
   "POST /decisions/compare-entities": "read",
+  "GET /app-data": "read",
+  "POST /app-data": "write",
+  "GET /app-data/:collection": "read",
+  "GET /app-data/:collection/:key": "read",
+  "PUT /app-data/:collection/:key": "write",
+  "DELETE /app-data/:collection/:key": "write",
 };
 
 /** The runtime routes below a lens that read its design, not data: its schema, also as an
@@ -122,6 +128,7 @@ export function needOf(method: string, url: string): Need | undefined {
     // The mirror's root `GET /` has no plain counterpart.
     if (below === "/") return undefined;
     const route = `${verb} ${below}`;
+    if (LENS_ROUTES[route] === "write") return { kind: "lens", operation: "write", unstageable: true };
     return lensNeed(route, ROUTES[route] ?? LENS_ROUTES[route]);
   }
 

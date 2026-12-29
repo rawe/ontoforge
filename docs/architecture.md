@@ -28,8 +28,8 @@ it forwards `/api` to the server and answers other unknown paths with `index.htm
 it cannot keep a secret, the server signs its browser in
 ([Authentication and authorization](#authentication-and-authorization)).
 
-**Database** — one instance, holding every ontology's schema and instance data together.
-Reached only through the persistence port. Keeping them in different stores would make
+**Database** — one instance, holding every ontology's schema, instance data and app data
+together. Reached only through the persistence port. Keeping them in different stores would make
 schema changes distributed transactions without adding useful isolation; their physical
 separation inside the database is the adapter's business.
 
@@ -103,7 +103,8 @@ schema proposals and the [Studio helper](capabilities/studio-helper.md).
 
 **Runtime** owns one ontology's instance data: entity and relation lifecycle, traversal,
 documents, search, search indexing, query execution, saved-query pipelines and the
-[assistants](#assistant-kinds) — agents, retrievers and navigators.
+[assistants](#assistant-kinds) — agents, retrievers and navigators. It also serves the
+ontology's [app data](capabilities/app-data.md), which client applications keep beside it.
 
 **Assistants** is a technical module beneath the contexts, not a context of its own: the
 session layer every assistant kind runs on — a chat turn streamed on its thread, and the
@@ -149,6 +150,8 @@ agent ever spans two. The architecture makes that structural rather than checked
   ([capabilities/changesets.md](capabilities/changesets.md#binding)); and ruleset
   maintenance is runtime state addressed without a lens, whose put reads whether the
   anchor's entity exists ([capabilities/rulesets.md](capabilities/rulesets.md#maintenance)).
+  [App data](capabilities/app-data.md) belongs to the ontology alone and is addressed through
+  a lens, which decides who may read and write it and filters none of it.
   A ruleset mount adds a ruleset to a lens's address and narrows what it may do, never its
   reach. There is no other addressing channel: no header, no default, no fallback.
 - **Every persistence operation runs through a store bound to exactly one ontology.**
@@ -165,7 +168,7 @@ The registry — not any storage catalog — is the authoritative list of ontolo
 ontologies is a valid server state: a fresh server starts empty, nothing is auto-created
 at boot, and the last ontology is deletable. Deleting an ontology is one hard cascade
 over everything it contains — schema, lenses, saved queries, search profiles, runtime
-skills, assistants, instance data, rulesets, changesets and search indices.
+skills, assistants, instance data, rulesets, changesets, app data and search indices.
 
 ## Logical data model
 
@@ -215,6 +218,7 @@ lens key, can exist independently in two ontologies.
 | Changeset | id | its lens, its number, the ruleset key of the URL that started it (optional), version, note, submitted time (absent for a draft), timestamps |
 | Staged object | changeset + the entity or relation id | kind, type key, action, a relation's ends, the identity it gives an entity, first touch |
 | Staged value | staged object + property key | the value, the before of an update |
+| App data record | collection + `key` | a JSON value of a client application; references nothing, and nothing references it |
 | Chunk | internal | fragment of one document property, with its offset and length, kept as a passage entry |
 | Search entry | internal | one indexed text of one entity in one generation of a search index — its own fields, one relation, or one chunk |
 
@@ -317,6 +321,10 @@ never wait for each other; a design change waits for running writes, and writes 
 meanwhile wait for it. When the revision moved, the write loads the schema again,
 validates again and retries; a design that keeps moving, or a wait of more than five
 seconds for the design or a row, answers a conflict and nothing is written.
+
+[App data](capabilities/app-data.md) is no instance data: a write of it is validated against no
+schema, neither checks nor advances the revision, and waits only for other writes of the
+ontology's app data.
 
 An assistant turn already running is not stopped by a design change: each of its tool
 calls reads and writes against the design current at that call.
@@ -456,8 +464,9 @@ server with nothing to store.
 platform role, the administrator or any member of the ontology in its path, a role on the
 lens in its path for an operation, or user administration — when it is registered; a
 route without one fails the boot, so a forgotten declaration cannot leave a route open.
-Runtime routes take their operation from the same table
-that classifies a ruleset's writes, so one table says what writes. Public routes resolve no
+The routes a ruleset mount mirrors take their operation from the same table that classifies
+a ruleset's writes, so one table says what writes there. The other routes below a lens —
+assistants, identity comparison, app data — state their own; of these only app data's write. Public routes resolve no
 caller and keep working whatever the provider or the access database does.
 
 **One authorization service.** It judges a route's need before the request's body is read,

@@ -80,6 +80,7 @@ const READ: Need = { kind: "lens", operation: "read" };
 const WRITE: Need = { kind: "lens", operation: "write" };
 const STAGE: Need = { kind: "lens", operation: "stage" };
 const COMMIT: Need = { kind: "lens", operation: "commit" };
+const UNSTAGEABLE: Need = { kind: "lens", operation: "write", unstageable: true };
 const DESIGN: Need = { kind: "lens", operation: "read", orAdmin: true };
 const FAIR = { ontologyKey: "fair" };
 const VISITOR = { ontologyKey: "fair", lensKey: "visitor" };
@@ -178,6 +179,14 @@ describe("authorize", () => {
     await expect(authorize(PROPOSER, COMMIT, VISITOR)).rejects.toThrow(
       "Proposer on lens 'visitor' cannot commit; submit the changeset, and a Writer commits it",
     );
+    // A write no changeset can stage names the role, never a changeset.
+    for (const [access, role] of [[READER, "Reader"], [PROPOSER, "Proposer"]] as const) {
+      await expect(authorize(access, UNSTAGEABLE, VISITOR)).rejects.toThrow(
+        `${role} on lens 'visitor' cannot write this; it needs the Writer role`,
+      );
+    }
+    expect(await outcome(WRITER, UNSTAGEABLE, VISITOR)).toBe("ok");
+    expect(await outcome(ADMIN, UNSTAGEABLE, VISITOR)).toBe(403);
     await expect(authorize(ADMIN, READ, VISITOR)).rejects.toThrow(
       "This needs a Reader, Proposer or Writer role on lens 'visitor'",
     );

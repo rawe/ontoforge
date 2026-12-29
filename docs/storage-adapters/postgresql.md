@@ -35,7 +35,7 @@ runs each missing upgrade step inside every `ont_*` namespace — then the step'
 server-wide statements, if it has any, once in `public` — and records the new version
 last. The upgrade is logged, and the server never backs up storage itself. The steps and
 both version constants live in the storage-version module beside the DDL; the current
-storage version is 16. Before that
+storage version is 17. Before that
 transaction the adapter logs the pgvector version — the installed one, or the one the
 extension would install — and warns when it predates 0.7, which has no
 `halfvec`: the search entry table cannot then be created, so an upgrade of an existing
@@ -43,7 +43,7 @@ namespace and every ontology creation fail.
 
 **Registry create** is one transaction:
 the registry row first — so a concurrent same-key create dies on the named constraint as
-a conflict — then the fresh namespace, the twenty-three tables below with the search
+a conflict — then the fresh namespace, the twenty-four tables below with the search
 settings row and the design revision row and, when an embedding width is given, the fixed
 saved-query vector index inside it. **Registry delete** is one
 transaction: the registry row out, the namespace dropped in one cascade. A bound store applies its
@@ -174,6 +174,30 @@ left-joined to `entity` on the anchor's id and type key. A save is one
 `INSERT … ON CONFLICT DO UPDATE … RETURNING`, read back through the same join, setting
 `updated_at` on every save; a rule the patch leaves out keeps its stored value, or takes
 its default on insert.
+
+## How app data is stored
+
+One table per namespace, `app_data`, one row per record: `collection`, `key` and `value`, all
+not null, under the primary key `(collection, key)`. It has no foreign key and no other
+index: the primary key serves the reads and both lists, and the longest names stay below the
+engine's size limit for a B-tree entry.
+
+- `collection` and `key` are `text COLLATE "C"`, which compares and sorts by code point.
+- `value` is `json`, not `jsonb`: nothing filters by content, and `jsonb` refuses `\u0000`
+  in a string. JSON null is stored as the value `null`, never as SQL null. Values are sent as
+  JSON text and cast to `json`.
+
+Every write runs in a transaction of its own that sets `lock_timeout` to five seconds and then
+takes `pg_advisory_xact_lock` on a key hashed from the namespace. The key is not the design
+lock's nor the commit lock's, so app data waits only for app data. A lock not granted in time,
+`55P03`, translates to the conflict error. Under the lock a put is an `UPDATE`, then an
+`INSERT` when no row matched, which tells whether it created the record. A batch is at most
+two statements however many records it names: one `DELETE … USING unnest(…)` for its deletes
+and one `INSERT … SELECT … FROM unnest(…) ON CONFLICT DO UPDATE` for its puts, the values
+passed as `text[]`.
+
+Reads take no advisory lock. A list reads its total and its page in one `REPEATABLE READ`
+transaction, so both show one state.
 
 ## How changesets are stored
 
@@ -348,10 +372,10 @@ order. Saved-query discovery applies its minimum score after the limit.
 engine's, sits far beyond any practical property map, and is the only size limit on a
 property document — the documents capability rightly states none.
 
-**Listing order is fully deterministic.** Every listing's ordering carries a trailing
+**Listing order is fully deterministic.** Every instance listing's ordering carries a trailing
 tie-break on the row id, so pagination among equal sort values is stable. That
 determinism is this adapter's own; the port does not promise it.
 
-**String ordering follows the database's default collation.** No collation is ever set
-explicitly; strings sort dictionary-style under the deployment's default collation,
+**String ordering follows the database's default collation.** Only the names of
+[app data](#how-app-data-is-stored) set a collation explicitly; other strings sort dictionary-style under the deployment's default collation,
 which is the behaviour the shared documentation states.

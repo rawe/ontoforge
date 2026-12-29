@@ -69,10 +69,19 @@ function roleAllows(role: Assignment, operation: Operation): boolean {
 /**
  * The refusal of an operation a lens role's level lacks, as a forbidden:
  * a Reader cannot write at all; a Proposer is told the way round, as a
- * `propose` ruleset tells its client (`writeAccess.ts`).
+ * `propose` ruleset tells its client (`writeAccess.ts`). A write no
+ * changeset can stage (`unstageable`) names the role it needs instead.
  */
-export function roleRefusal(level: WriteAccess, lensLabel: string, operation: Operation): ForbiddenError {
+export function roleRefusal(
+  level: WriteAccess,
+  lensLabel: string,
+  operation: Operation,
+  unstageable = false,
+): ForbiddenError {
   const role = ROLE_OF_LEVEL[level];
+  if (unstageable) {
+    return new ForbiddenError(`${role} on lens '${lensLabel}' cannot write this; it needs the Writer role`);
+  }
   if (level !== "propose") return new ForbiddenError(`${role} on lens '${lensLabel}' cannot write`);
   return new ForbiddenError(
     operation === "commit"
@@ -167,19 +176,19 @@ export async function authorize(access: Access, need: Need, params: Record<strin
       }
       return;
     case "lens":
-      return authorizeLens(caller, ontology, need.operation, need.orAdmin === true, params);
+      return authorizeLens(caller, ontology, need, params);
   }
 }
 
 async function authorizeLens(
   caller: Caller,
   ontology: KnownOntology,
-  operation: Operation,
-  orAdmin: boolean,
+  need: Extract<Need, { kind: "lens" }>,
   params: Record<string, string>,
 ): Promise<void> {
+  const { operation } = need;
   const admin = isOntologyAdmin(caller, ontology.ontologyId);
-  if (orAdmin && admin) return;
+  if (need.orAdmin && admin) return;
 
   // A lensless lens need (the ruleset reads): a role on any lens of the ontology.
   if (params.lensKey === undefined && params.lensId === undefined) {
@@ -193,7 +202,7 @@ async function authorizeLens(
   const role = lensRole(caller, lensId);
   if (role !== undefined) {
     if (roleAllows(role, operation)) return;
-    throw roleRefusal(ROLE_LEVELS[role.role], label, operation);
+    throw roleRefusal(ROLE_LEVELS[role.role], label, operation, need.unstageable);
   }
   // Administrators know every lens of the ontology; anyone else learns nothing.
   if (admin || isPlatformAdmin(caller)) {

@@ -33,6 +33,7 @@ test('lens-level pages open the lens, on the matching tab', () => {
   assert.equal(studioTarget(OK, `${W}/anchors`, '', 'L1'), `${S}/lenses/L1`)
   assert.equal(studioTarget(OK, `${W}/changesets`, '', 'L1'), `${S}/lenses/L1`)
   assert.equal(studioTarget(OK, `${W}/changesets/cs-1`, '', 'L1'), `${S}/lenses/L1`)
+  assert.equal(studioTarget(OK, `${W}/app-data`, '?collection=my-app.mapping&key=7f3a', 'L1'), `${S}/lenses/L1`)
 })
 
 test('lens-level pages fall back to the lens list while the lens id is unknown', () => {

@@ -10,8 +10,10 @@ import {
   type ChatEvent,
   type ChatRequest,
 } from '../assistants/stream/chatStream'
+import { recordPath } from '../lib/appData'
 import { buildQuery, request, type FilterMap } from './http'
 import type {
+  AppDataRecord,
   AssistantKind,
   Changeset,
   ChangesetDetail,
@@ -325,6 +327,45 @@ export const deleteRuleset = (ontologyKey: string, rulesetKey: string) =>
 /** The ruleset mount's root: the rules, with the anchor's name and path through the lens. */
 export const getRulesetView = (ontologyKey: string, lensKey: string, rulesetKey: string) =>
   request<RulesetView>(`${base(ontologyKey, lensKey)}/rulesets/${rulesetKey}`)
+
+/* ---------------------------------- app data --------------------------------- */
+
+const appDataBase = (ontologyKey: string, lensKey: string) => `${base(ontologyKey, lensKey)}/app-data`
+
+/** Every collection with at least one record, by name. */
+export const listAppDataCollections = (
+  ontologyKey: string,
+  lensKey: string,
+  page: { limit: number; offset: number },
+) => request<ListResponse<{ collection: string }>>(`${appDataBase(ontologyKey, lensKey)}${buildQuery(page)}`)
+
+/** A collection's records, by key; an unknown collection is an empty page. */
+export const listAppDataRecords = (
+  ontologyKey: string,
+  lensKey: string,
+  collection: string,
+  page: { limit: number; offset: number },
+) =>
+  request<ListResponse<Pick<AppDataRecord, 'key' | 'value'>>>(
+    `${appDataBase(ontologyKey, lensKey)}/${encodeURIComponent(collection)}${buildQuery(page)}`,
+  )
+
+export const getAppDataRecord = (ontologyKey: string, lensKey: string, collection: string, key: string) =>
+  request<AppDataRecord>(`${appDataBase(ontologyKey, lensKey)}/${recordPath(collection, key)}`)
+
+/** Creates the record or replaces its whole value; never staged into a changeset. */
+export const putAppDataRecord = (
+  ontologyKey: string,
+  lensKey: string,
+  { collection, key, value }: AppDataRecord,
+) =>
+  request<AppDataRecord>(`${appDataBase(ontologyKey, lensKey)}/${recordPath(collection, key)}`, {
+    method: 'PUT',
+    body: { value },
+  })
+
+export const deleteAppDataRecord = (ontologyKey: string, lensKey: string, collection: string, key: string) =>
+  request<undefined>(`${appDataBase(ontologyKey, lensKey)}/${recordPath(collection, key)}`, { method: 'DELETE' })
 
 /* ------------------------------------- AI ------------------------------------ */
 

@@ -33,7 +33,7 @@ import type { Querier } from "./errors.js";
 import { searchPathStatement } from "./errors.js";
 
 /** The layout this code creates and serves. */
-export const STORAGE_VERSION = 16;
+export const STORAGE_VERSION = 17;
 
 /** The version the previous major line ended on; older storage is refused. */
 export const OLDEST_UPGRADABLE_VERSION = 8;
@@ -185,6 +185,18 @@ const STEPS: Step[] = [
     actions: [
       `ALTER TABLE runtime_skill ADD COLUMN requires text[] NOT NULL DEFAULT '{}'`,
       `ALTER TABLE assistant_agent ADD COLUMN skills text[] DEFAULT '{}'`,
+    ],
+  },
+  {
+    // App data: what client applications keep beside the ontology.
+    to: 17,
+    actions: [
+      `CREATE TABLE app_data (
+  collection text COLLATE "C" NOT NULL,
+  key        text COLLATE "C" NOT NULL,
+  value      json NOT NULL,
+  CONSTRAINT app_data_pk PRIMARY KEY (collection, key)
+)`,
     ],
   },
 ];

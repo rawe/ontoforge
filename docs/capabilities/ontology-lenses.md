@@ -38,11 +38,16 @@ or writes what the lens hides now.
 
 Deleting a lens deletes those configurations and its changesets, draft and submitted, and
 nothing else; it reports how many changesets went with it. Types, property definitions
-and every entity and relation survive untouched, and other lenses are unaffected.
+and every entity and relation survive untouched, and so does the ontology's
+[app data](app-data.md); other lenses are unaffected.
 There is no consent step and no protection: lens deletion is always permitted,
 because nothing outside the lens depends on it. (Deleting the whole *ontology* is
 a different operation with a different blast radius — the registry cascade takes
 the schema and all instance data with it.)
+
+One thing reached through a lens is not subject to it: the app data applications keep
+beside the ontology is the same through every lens, and the lens decides only who may
+read and write it ([app-data.md](app-data.md#what-belongs-there)).
 
 ## Unscoped and scoped
 

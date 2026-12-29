@@ -14,7 +14,7 @@ complete on *what the product does* and deliberately silent on how it is built.
 | Need | Start here |
 |---|---|
 | Start page, Studio and Workbench orientation, sign-in | [The three levels](#the-three-levels) |
-| Working with data, queries, rulesets, changesets and assistants | [Workbench screens](workbench.md) |
+| Working with data, queries, rulesets, changesets, assistants and app data | [Workbench screens](workbench.md) |
 | Modeling, lenses, search configuration and transfer | [Studio screens](studio.md) |
 | Shared controls, editors, chat and document interactions | [Finding and collecting](finding-and-collecting.md), [assistants](assistants.md), [schema and document editing](schema-editing.md) |
 | Availability, client state, links and keyboard access | [Feature gating](#feature-gating), [Client-side contracts](client-contracts.md), [Deep links](client-contracts.md#deep-links), [Keyboard surface](client-contracts.md#keyboard-surface) |
@@ -80,7 +80,7 @@ particular lens carry the lens icon.
 | A type table or an entity of that type | Schema graph, that entity type selected |
 | Query | Lens detail of the current lens, Saved queries tab |
 | Assistants | Lens detail, the tab of the open assistant kind |
-| Home, Explore, Changesets | Lens detail, Scope tab |
+| Home, Explore, Changesets, App data | Lens detail, Scope tab |
 | Rulesets | Lens detail of the current lens, Connect tab |
 
 | From the Studio | Leads to the Workbench's |
@@ -167,6 +167,7 @@ them all the same.
 | The Explorer's connecting drag, which writes live only | Writers of the lens while no changeset is pinned |
 | Starting, pinning, editing, checking and submitting a changeset | Proposers and Writers of the lens; a Reader reviews |
 | Committing a changeset | Writers of the lens |
+| Creating, editing and deleting [app data](workbench.md#app-data) | Writers of the lens; a Proposer never, also not while a changeset is pinned. Every lens role sees the page |
 | Ruleset maintenance | The ontology's administrators; everyone else uses the rulesets |
 
 ## Interaction models

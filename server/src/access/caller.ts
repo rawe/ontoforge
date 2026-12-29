@@ -36,7 +36,8 @@ export const TRUSTED: Access = { kind: "trusted" };
  * - `ontology-member` — any role within that ontology, or Platform Administrator.
  * - `lens` — a lens role on the lens in the path (`:lensKey`, or `:lensId` on modeling
  *   lens routes); `operation` from `runtime/writeAccess.ts`, allowed when the lens role's
- *   level allows it (`authorize.ts` `ROLE_LEVELS`). `orAdmin` also lets the ontology's administrator in
+ *   level allows it (`authorize.ts` `ROLE_LEVELS`). `unstageable` marks a write no changeset
+ *   can stage (app data), so its refusal does not point to one. `orAdmin` also lets the ontology's administrator in
  *   (modeling reads of a lens, and the runtime reads of its design: schema and search catalog).
  * - `user-admin` — Platform Administrator or an Ontology Administrator of any ontology;
  *   the user-management service narrows it.
@@ -47,5 +48,5 @@ export type Need =
   | { kind: "platform"; role: "platform_admin" | "ontology_creator" }
   | { kind: "ontology-admin" }
   | { kind: "ontology-member" }
-  | { kind: "lens"; operation: "read" | "stage" | "commit" | "write"; orAdmin?: true }
+  | { kind: "lens"; operation: "read" | "stage" | "commit" | "write"; orAdmin?: true; unstageable?: true }
   | { kind: "user-admin" };

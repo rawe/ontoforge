@@ -5,7 +5,7 @@ Terms are used in exactly this sense throughout the documentation and the API.
 ### Schema and design
 
 **Ontology** — the independent, isolated unit: one domain's schema, its lenses, saved
-queries, assistants, and all instance data. A server holds many; nothing spans two.
+queries, assistants, all instance data and its app data. A server holds many; nothing spans two.
 Addressed by an immutable key, unique server-wide, with a mutable display name.
 
 **Registry** — the server's flat, listable set of ontologies, addressed by key. The
@@ -58,6 +58,9 @@ of its level:
 - **Runtime-skill keys** follow their own rule, because the key is the skill's name in
   MCP clients: see [runtime skills](capabilities/runtime-skills.md#rules).
 
+The key of an [app data](#app-data) record is not a key in this sense but data an application
+chooses, with its own [name rules](capabilities/app-data.md#names).
+
 ### Lenses
 
 **Lens** — a named view over one ontology's schema, addressed by its own key within
@@ -97,6 +100,21 @@ begin with an underscore, so the two namespaces cannot collide.
 
 **Chunk** — an internal fragment of a document property, so that search can match and
 return a passage rather than a whole document. Not addressable directly.
+
+### App data
+
+**App data** — JSON values client applications keep beside one ontology for their own
+operation. Neither schema nor instance data: OntoForge does not interpret it, no lens filters
+it, and search, queries, MCP and assistants never see it. See
+[capabilities/app-data.md](capabilities/app-data.md).
+
+**App data record** — one JSON value under a collection and a key. The application assigns the
+key; there is no version and no timestamp.
+
+**Collection** — a named group of app data records in which each key is unique, by convention
+named `{app-slug}.{name}`. It exists as long as it holds a record.
+
+**App data batch** — several puts and deletes of app data records in one request, all or none.
 
 ### Hierarchies
 
@@ -384,5 +402,5 @@ database of its own beside the ontology database, used only with authentication 
 **Transfer format** — the versioned JSON representation of one ontology's design, used
 for export and import. Carries schema, lenses, assistants, saved queries, search profiles,
 runtime skills, the keyword language set, custom search indices and managed-index
-switches only — no instance data and no ontology identity. See
+switches only — no instance data, no app data and no ontology identity. See
 [capabilities/transfer.md](capabilities/transfer.md).

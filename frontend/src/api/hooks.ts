@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
+import { APP_DATA_PAGE_SIZE, nameProblem } from '@/lib/appData'
 import { displayLabel, nameProperties } from '@/lib/displayLabel'
 import { entityMatchText } from '@/lib/matchedVia'
 import * as auth from './auth'
@@ -150,6 +151,51 @@ export function useChangeset(
     enabled,
     // Keep the shown page while the next loads, but never another changeset's.
     placeholderData: (previous) => (previous?.id === changesetId ? previous : undefined),
+  })
+}
+
+/**
+ * App data reads. Applications write behind the client's back, so nothing
+ * read counts as fresh; and values are any JSON, taken as they came, since
+ * structural sharing would lose a field named `__proto__`.
+ */
+const appDataRead = { staleTime: 0, structuralSharing: false } as const
+
+/** A page of the app data collections; the shown page stays while the next loads. */
+export function useAppDataCollections(
+  ontologyKey: string,
+  lensKey: string,
+  offset: number,
+  limit = APP_DATA_PAGE_SIZE,
+) {
+  const page = { limit, offset }
+  return useQuery({
+    ...appDataRead,
+    queryKey: qk.appData(ontologyKey, lensKey, 'collections', page),
+    queryFn: () => runtime.listAppDataCollections(ontologyKey, lensKey, page),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** A page of one collection's records; a name the server refuses is not requested. */
+export function useAppDataRecords(ontologyKey: string, lensKey: string, collection: string, offset: number) {
+  const page = { limit: APP_DATA_PAGE_SIZE, offset }
+  return useQuery({
+    ...appDataRead,
+    queryKey: qk.appData(ontologyKey, lensKey, 'records', collection, page),
+    queryFn: () => runtime.listAppDataRecords(ontologyKey, lensKey, collection, page),
+    enabled: nameProblem('Collection', collection) === null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** One app data record; a name the server refuses is not requested. */
+export function useAppDataRecord(ontologyKey: string, lensKey: string, collection: string, key: string) {
+  return useQuery({
+    ...appDataRead,
+    queryKey: qk.appData(ontologyKey, lensKey, 'record', collection, key),
+    queryFn: () => runtime.getAppDataRecord(ontologyKey, lensKey, collection, key),
+    enabled: nameProblem('Collection', collection) === null && nameProblem('Key', key) === null,
   })
 }
 

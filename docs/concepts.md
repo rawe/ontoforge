@@ -4,7 +4,7 @@ OntoForge is a graph-native ontology studio. You design a graph schema, then use
 through generic, schema-driven APIs — no per-schema code is written or generated.
 
 One server holds many **ontologies** — totally isolated units, each with its own schema,
-lenses, saved queries, search profiles, assistants and instance data. Within an ontology
+lenses, saved queries, search profiles, assistants, instance data and app data. Within an ontology
 the system has two halves. **Modeling** designs that ontology's schema. **Runtime** reads
 and writes its instance data through one lens. Both run in one server and are reachable over REST, over
 MCP, and through a web UI. Ontologies share an ontology database; with authentication on,
@@ -54,6 +54,10 @@ ontology it exists once, and every lens that includes its type can see it.
    │   │                     │                                          │
    │  modeling            runtime                                       │
    │  designs the schema  uses it through one lens                      │
+   │                                                                    │
+   │   ┌──────────────────────────────────────────────────────────────┐ │
+   │   │  app data — client applications' own records, beside both    │ │
+   │   └──────────────────────────────────────────────────────────────┘ │
    └────────────────────────────────────────────────────────────────────┘
 
    ┌── registry ──────────────────────────────────────┐
@@ -66,6 +70,12 @@ A server holds any number of such ontologies — including zero: nothing is auto
 and the last one is deletable. The
 **registry** manages them as whole units. An ontology is created bare — empty schema, no
 lenses, no data — and deleted as one hard cascade over everything it contains.
+
+**App data** stands beside schema and instance data. Client applications keep JSON values
+there that they need for their own operation and that are no knowledge of the ontology, such
+as which entity corresponds to which one on another server. No schema describes it, no lens
+filters it, and search, queries and AI clients never see it
+([capabilities/app-data.md](capabilities/app-data.md)).
 
 ## Modeling and runtime
 

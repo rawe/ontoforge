@@ -28,6 +28,9 @@
  *                                                    the staged text of one document property
  *   ['changesets', ontologyKey, lensKey, id, ['entity', typeKey, entityId]]
  *                                                    one entity as the changeset leaves it
+ *   ['appData', ontologyKey, lensKey, 'collections', page]          a page of app data collections
+ *   ['appData', ontologyKey, lensKey, 'records', collection, page]  a page of a collection's records
+ *   ['appData', ontologyKey, lensKey, 'record', collection, key]    one app data record
  *   ['assistants', ontologyKey, lensKey, kind]       runtime assistant list of a kind
  *   ['model', ontologyKey, ...]                      modeling sub-keys
  *   ['model', ontologyKey, 'retrievers', lensKey]  retrievers of a lens
@@ -109,6 +112,10 @@ export const qk = {
       : params === undefined
         ? (['changesets', ontologyKey, lensKey, changesetId] as const)
         : (['changesets', ontologyKey, lensKey, changesetId, params] as const),
+
+  /** With the ontology key alone: all app data, which every lens shows alike; a write refreshes it. */
+  appData: (ontologyKey: string, ...parts: readonly unknown[]) =>
+    ['appData', ontologyKey, ...parts] as const,
 
   savedQueries: (ontologyKey: string, lensKey: string) =>
     ['savedQueries', ontologyKey, lensKey] as const,

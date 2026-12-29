@@ -19,7 +19,7 @@ limitations in observable behavior are enumerated in one place, [below](#known-l
 
 | File | Part | Covers |
 |---|---|---|
-| [contract.md](contract.md) | Contract | Bound stores and the registry, what crosses the port, lifecycle, the ruleset, changeset and navigator stores, the design revision, transactions, obligations beyond storage, the validated query |
+| [contract.md](contract.md) | Contract | Bound stores and the registry, what crosses the port, lifecycle, the ruleset, app data, changeset and navigator stores, the design revision, transactions, obligations beyond storage, the validated query |
 | [stores.md](stores.md) | Contract | The modeling and runtime stores: schema side and data side |
 | [search-index-store.md](search-index-store.md) | Contract | The search-index store |
 | [postgresql.md](postgresql.md) | PostgreSQL adapter | Isolation, physical mapping and naming, how each kind of data is stored, indexes, engine constraints |
@@ -74,7 +74,8 @@ Provide, in this order:
    agents, saved queries, search profiles, runtime skills and the navigator store. Nothing on the data side is useful
    until the schema can be read back.
 6. **The data side.** Entities, relations, traversal, the hierarchy operations, the
-   commit reads, the ruleset store, units of work and the changeset store.
+   commit reads, the ruleset store, the app data store, units of work and the changeset
+   store.
 7. **Filters, sorts and text search.** The predicate builder, shared by listing and by
    filtered vector search.
 8. **Search** — the search-index store with its queue, wake-ups and retrievers — and the

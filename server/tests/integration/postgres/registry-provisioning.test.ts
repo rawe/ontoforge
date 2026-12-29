@@ -32,6 +32,7 @@ const ALL_TABLES = [
   "entity",
   "relation",
   "ruleset",
+  "app_data",
   "changeset",
   "changeset_object",
   "changeset_value",

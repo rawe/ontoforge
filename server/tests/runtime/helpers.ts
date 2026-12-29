@@ -15,6 +15,7 @@ import type {
 } from "../../src/core/ports.js";
 import { deriveManagedIndices, type SearchIndexSchema } from "../../src/core/searchIndex.js";
 import { recordedDocument, valueBytes } from "../../src/runtime/changesets.js";
+import { createMockAppDataStore, type MockAppDataStore } from "../mockAppDataStore.js";
 import { createMockRulesetStore, type MockRulesetStore } from "../mockRulesetStore.js";
 import { createMockChangesetStore, type MockChangesetStore } from "../mockChangesetStore.js";
 import { createMockNavigatorStore, type MockNavigatorStore } from "../mockNavigatorStore.js";
@@ -198,8 +199,9 @@ export function makeRelation(
 
 /** Every port method as a mock — completeness is compiler-enforced. The
  * one non-method member, the store's ontology binding, stays a value; the
- * search-index, navigator, ruleset and changeset stores it hands out are
- * mocks too (`indices`, `navigatorStore`, `rulesetStore`, `changesetStore`).
+ * search-index, navigator, ruleset, changeset and app data stores it hands
+ * out are mocks too (`indices`, `navigatorStore`, `rulesetStore`,
+ * `changesetStore`, `appDataStore`).
  * Every design read answers `TEST_DESIGN`; `transaction` hands its work the
  * mock itself. */
 export type MockRuntimeStore = {
@@ -210,6 +212,7 @@ export type MockRuntimeStore = {
   navigatorStore: MockNavigatorStore;
   rulesetStore: MockRulesetStore;
   changesetStore: MockChangesetStore;
+  appDataStore: MockAppDataStore;
 };
 
 /** A mock store whose reads default to "nothing stored". */
@@ -218,16 +221,19 @@ export function createMockRuntimeStore(ontologyKey = "test_ont"): MockRuntimeSto
   const navigatorStore = createMockNavigatorStore();
   const rulesetStore = createMockRulesetStore();
   const changesetStore = createMockChangesetStore();
+  const appDataStore = createMockAppDataStore();
   const store: MockRuntimeStore = {
     ontologyKey,
     indices,
     navigatorStore,
     rulesetStore,
     changesetStore,
+    appDataStore,
     searchIndices: vi.fn(() => indices),
     navigators: vi.fn(() => navigatorStore),
     rulesets: vi.fn(() => rulesetStore),
     changesets: vi.fn(() => changesetStore),
+    appData: vi.fn(() => appDataStore),
     designRevision: vi.fn(async () => TEST_DESIGN),
     transaction: vi.fn(async (_design: unknown, work: (bound: RuntimeStore) => Promise<unknown>) => work(store)),
     supportsKeywordRanking: vi.fn(() => false),

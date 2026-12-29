@@ -56,6 +56,7 @@ import { sameDesign } from "../../core/designRevision.js";
 import { DesignChangedError } from "../../core/exceptions.js";
 import type { ValidatedQuery } from "../../core/oql/index.js";
 import type {
+  AppDataStore,
   ChangesetStore,
   DesignRevision,
   EntityCreateRow,
@@ -97,6 +98,7 @@ import {
 import { fromJson, toJson } from "./json.js";
 import { camelizeRow, isUuid } from "./rows.js";
 import { LENS_COLS, readTypesWithProperties, splitInclusions } from "./schemaRead.js";
+import { PostgresAppDataStore } from "./appDataStore.js";
 import { PostgresChangesetStore } from "./changesetStore.js";
 import { PostgresNavigatorStore } from "./navigatorStore.js";
 import { PostgresRulesetStore } from "./rulesetStore.js";
@@ -293,6 +295,14 @@ export class PostgresRuntimeStore implements RuntimeStore {
       throw new Error("An unbound runtime store has no changesets");
     }
     return new PostgresChangesetStore(this.namespace, this.bound);
+  }
+
+  /** Never bound to a transaction of this store: its writes run in their own. */
+  appData(): AppDataStore {
+    if (this.namespace === undefined) {
+      throw new Error("An unbound runtime store has no app data");
+    }
+    return new PostgresAppDataStore(this.namespace);
   }
 
   // ------------------------------------------------------------------

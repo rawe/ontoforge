@@ -676,6 +676,9 @@ export interface RuntimeStore {
   /** The changeset store of the same ontology. */
   changesets(): ChangesetStore;
 
+  /** The app data store of the same ontology. */
+  appData(): AppDataStore;
+
   // ------------------------------------------------------------------
   // Transactions
   // ------------------------------------------------------------------
@@ -1365,6 +1368,49 @@ export interface RulesetStore {
 
   /** False when no ruleset has this key. */
   delete(key: string): Promise<boolean>;
+}
+
+/** One record of app data, under its collection and key. */
+export interface AppDataRecord {
+  collection: string;
+  key: string;
+  /** Any JSON value, `null` included. */
+  value: unknown;
+}
+
+/** One operation of an app data batch. */
+export type AppDataOperation =
+  | ({ operation: "put" } & AppDataRecord)
+  | { operation: "delete"; collection: string; key: string };
+
+/**
+ * App data: JSON values client applications keep beside the ontology.
+ * The store never interprets a value and returns it as the same JSON
+ * value. Names compare exactly; lists sort by code point. Each write is a
+ * transaction of its own, writes of one ontology run one after the other,
+ * and a write that waits more than 5 seconds for another is a
+ * `ConflictError`. A write neither checks nor advances the design revision.
+ */
+export interface AppDataStore {
+  /** Null when there is no such record; a stored JSON `null` is a record. */
+  get(collection: string, key: string): Promise<AppDataRecord | null>;
+
+  /** One page of a collection's records, by key, and how many it has. */
+  list(collection: string, limit: number, offset: number): Promise<[AppDataRecord[], number]>;
+
+  /** One page of the names of the collections holding a record, sorted,
+   * and how many there are. */
+  collections(limit: number, offset: number): Promise<[string[], number]>;
+
+  /** Create the record or replace its value; true when it was created. */
+  put(collection: string, key: string, value: unknown): Promise<boolean>;
+
+  /** False when there is no such record. */
+  delete(collection: string, key: string): Promise<boolean>;
+
+  /** Run every operation or none; a `delete` of a missing record is no
+   * error. The caller names each record at most once. */
+  batch(operations: AppDataOperation[]): Promise<void>;
 }
 
 /** One changeset: what a commit of one lens will apply, bound to the lens

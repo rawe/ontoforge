@@ -1,6 +1,6 @@
 /**
  * The storage-version decision at boot, against a scripted querier: what
- * an empty, a 7.x (version 8), a version-9 to version-13, a current, a
+ * an empty, a 7.x (version 8), a version-9 to version-16, a current, a
  * newer, a too-old and an unversioned (5.x) database each lead to. The real upgrade against PostgreSQL is covered by
  * `tests/integration/postgres/storage-version.test.ts`.
  */
@@ -112,6 +112,12 @@ const step16 = (namespace: string) => [
   "ALTER TABLE assistant_agent ADD COLUMN skills text[] DEFAULT '{}'",
 ];
 
+/** Step 17 in one namespace: the app data table created. */
+const step17 = (namespace: string) => [
+  `SET LOCAL search_path TO ${namespace}, public`,
+  expect.stringMatching(/^CREATE TABLE app_data \(/),
+];
+
 const writes = (queries: string[]) => queries.filter((q) => /^(INSERT|DELETE|CREATE|LOCK TABLE)/.test(q));
 
 beforeEach(() => {
@@ -149,7 +155,7 @@ describe("storage version at boot", () => {
     expect(writes(queries)).toEqual([SERVER_DDL[0]]);
   });
 
-  it("upgrades version-8 storage — the end of the 7.x line — by steps 9 to 16, in every namespace, the number last", async () => {
+  it("upgrades version-8 storage — the end of the 7.x line — by steps 9 to 17, in every namespace, the number last", async () => {
     const { querier, queries } = database({ version: 8, registry: true, namespaces: ["ont_a", "ont_b"] });
     await bringStorageUpToDate(querier, SERVER_DDL);
     const firstStep = queries.indexOf("SET LOCAL search_path TO ont_a, public");
@@ -179,6 +185,9 @@ describe("storage version at boot", () => {
       ...step16("ont_a"),
       ...step16("ont_b"),
       "SET LOCAL search_path TO public",
+      ...step17("ont_a"),
+      ...step17("ont_b"),
+      "SET LOCAL search_path TO public",
       "DELETE FROM public.storage_version",
       "INSERT INTO public.storage_version (version) VALUES ($1)",
     ]);
@@ -186,10 +195,10 @@ describe("storage version at boot", () => {
     // One row, no FK: the registry lives in another namespace.
     expect(table).toContain("CONSTRAINT design_revision_singleton CHECK (singleton)");
     expect(table).not.toMatch(/REFERENCES/);
-    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 8 to 16 (2 ontologies).");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 8 to 17 (2 ontologies).");
   });
 
-  it("upgrades version-9 storage by steps 10 to 16: the identity columns and constraint, one per pair, search steps, step 13's table, search profiles, runtime skills", async () => {
+  it("upgrades version-9 storage by steps 10 to 17: the identity columns and constraint, one per pair, search steps, step 13's table, search profiles, runtime skills", async () => {
     const { querier, queries } = database({ version: 9, registry: true, namespaces: ["ont_a", "ont_b"] });
     await bringStorageUpToDate(querier, SERVER_DDL);
     const firstStep = queries.indexOf("SET LOCAL search_path TO ont_a, public");
@@ -216,13 +225,16 @@ describe("storage version at boot", () => {
       ...step16("ont_a"),
       ...step16("ont_b"),
       "SET LOCAL search_path TO public",
+      ...step17("ont_a"),
+      ...step17("ont_b"),
+      "SET LOCAL search_path TO public",
       "DELETE FROM public.storage_version",
       "INSERT INTO public.storage_version (version) VALUES ($1)",
     ]);
-    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 9 to 16 (2 ontologies).");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 9 to 17 (2 ontologies).");
   });
 
-  it("upgrades version-10 storage by steps 11 to 16: one per pair, search steps, step 13's table, search profiles, runtime skills, in every namespace", async () => {
+  it("upgrades version-10 storage by steps 11 to 17: one per pair, search steps, step 13's table, search profiles, runtime skills, in every namespace", async () => {
     const { querier, queries } = database({ version: 10, registry: true, namespaces: ["ont_a", "ont_b"] });
     await bringStorageUpToDate(querier, SERVER_DDL);
     const firstStep = queries.indexOf("SET LOCAL search_path TO ont_a, public");
@@ -246,10 +258,13 @@ describe("storage version at boot", () => {
       ...step16("ont_a"),
       ...step16("ont_b"),
       "SET LOCAL search_path TO public",
+      ...step17("ont_a"),
+      ...step17("ont_b"),
+      "SET LOCAL search_path TO public",
       "DELETE FROM public.storage_version",
       "INSERT INTO public.storage_version (version) VALUES ($1)",
     ]);
-    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 10 to 16 (2 ontologies).");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 10 to 17 (2 ontologies).");
   });
 
   it("upgrades version-11 storage by step 12: search steps become entity searches, one binding more is deleted", async () => {
@@ -280,10 +295,10 @@ describe("storage version at boot", () => {
     // An oql-only pipeline stays as it is.
     expect(queries.filter((q) => q.startsWith("UPDATE saved_query") || q.startsWith("DELETE FROM saved_query"))).toHaveLength(2);
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining("Deleting saved query 'by-title' of lens 'all'"));
-    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 11 to 16 (1 ontologies).");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 11 to 17 (1 ontologies).");
   });
 
-  it("upgrades version-12 storage by steps 13 to 16, in every namespace, the number last", async () => {
+  it("upgrades version-12 storage by steps 13 to 17, in every namespace, the number last", async () => {
     const { querier, queries } = database({ version: 12, registry: true, namespaces: ["ont_a", "ont_b"] });
     await bringStorageUpToDate(querier, SERVER_DDL);
     const firstStep = queries.indexOf("SET LOCAL search_path TO ont_a, public");
@@ -301,13 +316,16 @@ describe("storage version at boot", () => {
       ...step16("ont_a"),
       ...step16("ont_b"),
       "SET LOCAL search_path TO public",
+      ...step17("ont_a"),
+      ...step17("ont_b"),
+      "SET LOCAL search_path TO public",
       "DELETE FROM public.storage_version",
       "INSERT INTO public.storage_version (version) VALUES ($1)",
     ]);
-    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 12 to 16 (2 ontologies).");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 12 to 17 (2 ontologies).");
   });
 
-  it("upgrades version-13 storage by steps 14 to 16: step 13's table replaced by the search-profile table, then the runtime-skill table, in every namespace, the number last", async () => {
+  it("upgrades version-13 storage by steps 14 to 17: step 13's table replaced by the search-profile table, then the runtime-skill table, in every namespace, the number last", async () => {
     const { querier, queries } = database({ version: 13, registry: true, namespaces: ["ont_a", "ont_b"] });
     await bringStorageUpToDate(querier, SERVER_DDL);
     const firstStep = queries.indexOf("SET LOCAL search_path TO ont_a, public");
@@ -322,6 +340,9 @@ describe("storage version at boot", () => {
       ...step16("ont_a"),
       ...step16("ont_b"),
       "SET LOCAL search_path TO public",
+      ...step17("ont_a"),
+      ...step17("ont_b"),
+      "SET LOCAL search_path TO public",
       "DELETE FROM public.storage_version",
       "INSERT INTO public.storage_version (version) VALUES ($1)",
     ]);
@@ -329,10 +350,10 @@ describe("storage version at boot", () => {
     expect(table).toMatch(/CONSTRAINT search_profile_lens_fk\s+REFERENCES lens \(lens_id\) ON DELETE CASCADE/);
     expect(table).toContain("CONSTRAINT search_profile_key_unique UNIQUE (lens_id, key)");
     expect(table).toMatch(/^\s+tree\s+jsonb\s+NOT NULL,$/m);
-    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 13 to 16 (2 ontologies).");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 13 to 17 (2 ontologies).");
   });
 
-  it("upgrades version-14 storage by steps 15 and 16: the runtime-skill table, then its affordances, in every namespace, the number last", async () => {
+  it("upgrades version-14 storage by steps 15 to 17: the runtime-skill table, then its affordances, then app data, in every namespace, the number last", async () => {
     const { querier, queries } = database({ version: 14, registry: true, namespaces: ["ont_a", "ont_b"] });
     await bringStorageUpToDate(querier, SERVER_DDL);
     const firstStep = queries.indexOf("SET LOCAL search_path TO ont_a, public");
@@ -344,6 +365,9 @@ describe("storage version at boot", () => {
       ...step16("ont_a"),
       ...step16("ont_b"),
       "SET LOCAL search_path TO public",
+      ...step17("ont_a"),
+      ...step17("ont_b"),
+      "SET LOCAL search_path TO public",
       "DELETE FROM public.storage_version",
       "INSERT INTO public.storage_version (version) VALUES ($1)",
     ]);
@@ -351,11 +375,10 @@ describe("storage version at boot", () => {
     expect(table).toMatch(/CONSTRAINT runtime_skill_lens_fk\s+REFERENCES lens \(lens_id\) ON DELETE CASCADE/);
     expect(table).toContain("CONSTRAINT runtime_skill_key_unique UNIQUE (lens_id, key)");
     expect(table).toMatch(/^\s+content\s+text\s+NOT NULL,$/m);
-    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 14 to 16 (2 ontologies).");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 14 to 17 (2 ontologies).");
   });
 
-  it("upgrades version-15 storage by step 16: skills require nothing, stored agents read no skill, in every namespace, the number last", async () => {
-    expect(STORAGE_VERSION).toBe(16);
+  it("upgrades version-15 storage by steps 16 and 17: skills require nothing, stored agents read no skill, in every namespace, the number last", async () => {
     const { querier, queries } = database({ version: 15, registry: true, namespaces: ["ont_a", "ont_b"] });
     await bringStorageUpToDate(querier, SERVER_DDL);
     const firstStep = queries.indexOf("SET LOCAL search_path TO ont_a, public");
@@ -364,10 +387,33 @@ describe("storage version at boot", () => {
       ...step16("ont_a"),
       ...step16("ont_b"),
       "SET LOCAL search_path TO public",
+      ...step17("ont_a"),
+      ...step17("ont_b"),
+      "SET LOCAL search_path TO public",
       "DELETE FROM public.storage_version",
       "INSERT INTO public.storage_version (version) VALUES ($1)",
     ]);
-    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 15 to 16 (2 ontologies).");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 15 to 17 (2 ontologies).");
+  });
+
+  it("upgrades version-16 storage by step 17: the app data table, in every namespace, the number last", async () => {
+    expect(STORAGE_VERSION).toBe(17);
+    const { querier, queries } = database({ version: 16, registry: true, namespaces: ["ont_a", "ont_b"] });
+    await bringStorageUpToDate(querier, SERVER_DDL);
+    const firstStep = queries.indexOf("SET LOCAL search_path TO ont_a, public");
+    const ran = queries.slice(firstStep).filter((q) => q !== "SELECT namespace FROM public.ontology ORDER BY key");
+    expect(ran).toEqual([
+      ...step17("ont_a"),
+      ...step17("ont_b"),
+      "SET LOCAL search_path TO public",
+      "DELETE FROM public.storage_version",
+      "INSERT INTO public.storage_version (version) VALUES ($1)",
+    ]);
+    const table = queries.find((q) => q.startsWith("CREATE TABLE app_data ("))!;
+    expect(table).toMatch(/^\s+collection\s+text COLLATE "C" NOT NULL,$/m);
+    expect(table).toMatch(/^\s+value\s+json NOT NULL,$/m);
+    expect(table).toContain("CONSTRAINT app_data_pk PRIMARY KEY (collection, key)");
+    expect(console.log).toHaveBeenCalledWith("Upgrading storage from version 16 to 17 (2 ontologies).");
   });
 
   it("refuses storage newer than the code and writes nothing", async () => {

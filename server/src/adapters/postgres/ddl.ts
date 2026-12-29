@@ -71,8 +71,8 @@ function literal(value: string): string {
 }
 
 /**
- * The table set one ontology lives in — schema, instances and search
- * indices — and the initial search settings. Deliberately unqualified —
+ * The table set one ontology lives in — schema, instances, app data and
+ * search indices — and the initial search settings. Deliberately unqualified —
  * namespace-relocatable: ontology creation runs it inside a fresh
  * `ont_<key>` namespace via the transaction's search path
  * (`registry.ts`).
@@ -302,6 +302,17 @@ export function ontologyDdlStatements(): string[] {
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
   write_access    text        NOT NULL DEFAULT 'full'   -- none, propose or full
+)`,
+
+  // --- App data ------------------------------------------------------------
+
+  // What client applications keep beside the ontology (`appDataStore.ts`):
+  // no reference to schema, instances or lenses. "C" sorts by code point.
+  `CREATE TABLE IF NOT EXISTS app_data (
+  collection text COLLATE "C" NOT NULL,
+  key        text COLLATE "C" NOT NULL,
+  value      json NOT NULL,   -- as sent, never interpreted; JSON null is a value
+  CONSTRAINT app_data_pk PRIMARY KEY (collection, key)
 )`,
 
   // --- Changesets --------------------------------------------------------

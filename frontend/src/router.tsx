@@ -34,6 +34,9 @@ const ChangesetDetailPage = lazy(() =>
 const AppDataPage = lazy(() =>
   import('@/pages/workbench/AppDataPage').then((m) => ({ default: m.AppDataPage })),
 )
+const JournalPage = lazy(() =>
+  import('@/pages/workbench/JournalPage').then((m) => ({ default: m.JournalPage })),
+)
 const SchemaPage = lazy(() =>
   import('@/pages/studio/SchemaPage').then((m) => ({ default: m.SchemaPage })),
 )
@@ -59,6 +62,9 @@ const SearchIndexPage = lazy(() =>
 )
 const TransferPage = lazy(() =>
   import('@/pages/studio/TransferPage').then((m) => ({ default: m.TransferPage })),
+)
+const SettingsPage = lazy(() =>
+  import('@/pages/studio/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
 const UsersPage = lazy(() =>
   import('@/pages/admin/UsersPage').then((m) => ({ default: m.UsersPage })),
@@ -91,6 +97,7 @@ export const router = createBrowserRouter([
       { path: 'rulesets', element: suspended(<RulesetsPage />) },
       { path: 'changesets', element: suspended(<ChangesetsPage />) },
       { path: 'changesets/:changesetId', element: suspended(<ChangesetDetailPage />) },
+      { path: 'journal', element: suspended(<JournalPage />) },
       { path: 'app-data', element: suspended(<AppDataPage />) },
     ],
   },
@@ -112,6 +119,7 @@ export const router = createBrowserRouter([
       { path: 'search/new', element: suspended(<SearchIndexPage />) },
       { path: 'search/:key', element: suspended(<SearchIndexPage />) },
       { path: 'transfer', element: suspended(<TransferPage />) },
+      { path: 'settings', element: suspended(<SettingsPage />) },
       { path: 'access', element: suspended(<AccessPage />) },
     ],
   },

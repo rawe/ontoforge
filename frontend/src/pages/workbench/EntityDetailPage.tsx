@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Anchor, Fingerprint, Link2, Loader2, Plus, SearchX, Trash2, Waypoints } from 'lucide-react'
+import { AlertTriangle, Anchor, Fingerprint, History, Link2, Loader2, Plus, SearchX, Trash2, Waypoints } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -21,6 +21,7 @@ import {
 } from '@/components/entity/AddRelationDialog'
 import { EntityBreadcrumb } from '@/components/entity/EntityBreadcrumb'
 import { hierarchyLinks, linkedTypeKey } from '@/components/entity/hierarchy'
+import { journalSearch } from '@/components/journal/journal'
 import { MiniMap } from '@/components/entity/MiniMap'
 import { ParentSection } from '@/components/entity/ParentSection'
 import { PropertiesCard } from '@/components/entity/PropertiesCard'
@@ -310,6 +311,12 @@ export function EntityDetailPage() {
               <Link to={explorePath}>
                 <Waypoints className="size-3.5" />
                 Open in Explorer
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/o/${ontologyKey}/w/${lensKey}/journal${journalSearch({ objectId: entity._id, type: typeKey })}`}>
+                <History className="size-3.5" />
+                History
               </Link>
             </Button>
             {canEdit && (

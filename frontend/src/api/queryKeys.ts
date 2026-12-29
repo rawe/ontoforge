@@ -14,6 +14,7 @@
  *   ['schema', ontologyKey, lensKey, 'search-profiles']  runtime search profiles
  *   ['schema', ontologyKey, lensKey, 'agent-schema']    the schema text an agent of the lens gets
  *   ['entities', ontologyKey, lensKey, typeKey, params]
+ *   ['entities', ontologyKey, lensKey, typeKey, {names: ids}]  the names of these entities
  *   ['entity', ontologyKey, lensKey, typeKey, id]
  *   ['path', ontologyKey, lensKey, typeKey, id]      root → … → entity
  *   ['document', ontologyKey, lensKey, typeKey, id, propertyKey]
@@ -31,6 +32,9 @@
  *   ['appData', ontologyKey, lensKey, 'collections', page]          a page of app data collections
  *   ['appData', ontologyKey, lensKey, 'records', collection, page]  a page of a collection's records
  *   ['appData', ontologyKey, lensKey, 'record', collection, key]    one app data record
+ *   ['journal', ontologyKey, lensKey, 'entries', objectId]          the journal's entries, newest first
+ *   ['journal', ontologyKey, lensKey, 'entry', seq, page]           one entry with a page of its objects
+ *   ['journal', ontologyKey, lensKey, 'object', seq, objectId]      one object of an entry with its values
  *   ['assistants', ontologyKey, lensKey, kind]       runtime assistant list of a kind
  *   ['model', ontologyKey, ...]                      modeling sub-keys
  *   ['model', ontologyKey, 'retrievers', lensKey]  retrievers of a lens
@@ -116,6 +120,10 @@ export const qk = {
   /** With the ontology key alone: all app data, which every lens shows alike; a write refreshes it. */
   appData: (ontologyKey: string, ...parts: readonly unknown[]) =>
     ['appData', ontologyKey, ...parts] as const,
+
+  /** With the ontology key alone: the whole journal, through every lens; changed settings drop it. */
+  journal: (ontologyKey: string, ...parts: readonly unknown[]) =>
+    ['journal', ontologyKey, ...parts] as const,
 
   savedQueries: (ontologyKey: string, lensKey: string) =>
     ['savedQueries', ontologyKey, lensKey] as const,

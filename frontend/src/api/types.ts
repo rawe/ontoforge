@@ -335,6 +335,63 @@ export interface AppDataRecord {
   value: JsonValue
 }
 
+/* ----------------------------- runtime — journal ----------------------------- */
+
+/** One transaction's entry; `seq`, its journal sequence number, alone gives the order. */
+export interface JournalEntry {
+  seq: number
+  at: string
+  /** The committed changeset's note; null for a direct write or no note. */
+  note: string | null
+}
+
+/** An entry in the list; `objectCount` counts what the lens shows and the history filter leaves. */
+export interface JournalListEntry extends JournalEntry {
+  objectCount: number
+  /** Null when there are too many to list. */
+  objects: JournalObject[] | null
+}
+
+/** One entity or relation an entry changed. Names are never part of it. */
+export interface JournalObject {
+  kind: 'entity' | 'relation'
+  id: string
+  type: string
+  action: 'create' | 'update' | 'delete'
+  /** Updates only: the changed properties. */
+  properties?: string[]
+  /** Relations only. */
+  fromEntityId?: string
+  toEntityId?: string
+}
+
+export interface JournalPage {
+  /** The highest journal sequence number given, whatever the lens or filter. */
+  head: number
+  /** The lowest one still kept. */
+  oldest: number
+  entries: JournalListEntry[]
+}
+
+/** An entry with a page of its objects. */
+export interface JournalEntryDetail extends JournalEntry {
+  objectCount: number
+  limit: number
+  offset: number
+  objects: JournalObject[]
+}
+
+/** A property's values around an entry, documents in full text; null: no value. */
+export interface JournalValue {
+  property: string
+  before: JsonValue
+  after: JsonValue
+}
+
+export interface JournalObjectDetail extends JournalEntry {
+  object: Omit<JournalObject, 'properties'> & { values: JournalValue[] }
+}
+
 /* ---------------------------- runtime — changesets --------------------------- */
 
 /** `draft`: open to change; `submitted`: frozen and handed over for review. */
@@ -942,6 +999,12 @@ export interface SearchSettings {
   keywordLanguages: KeywordLanguage[]
   /** Managed index keys switched off. */
   disabledIndices: string[]
+}
+
+export interface JournalSettings {
+  enabled: boolean
+  /** Days an entry is kept at least; null keeps every entry. */
+  retentionDays: number | null
 }
 
 /** A search index included in a scoped lens. */

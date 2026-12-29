@@ -24,6 +24,9 @@ import type {
   EntityInstance,
   EntitySearchBody,
   EntitySearchResponse,
+  JournalEntryDetail,
+  JournalObjectDetail,
+  JournalPage,
   JsonValue,
   ListResponse,
   SearchProfileRunBody,
@@ -366,6 +369,31 @@ export const putAppDataRecord = (
 
 export const deleteAppDataRecord = (ontologyKey: string, lensKey: string, collection: string, key: string) =>
   request<undefined>(`${appDataBase(ontologyKey, lensKey)}/${recordPath(collection, key)}`, { method: 'DELETE' })
+
+/* ---------------------------------- journal ---------------------------------- */
+
+const journalBase = (ontologyKey: string, lensKey: string) => `${base(ontologyKey, lensKey)}/journal`
+
+/** The newest entries, or those before `before`; newest first. */
+export const listJournal = (
+  ontologyKey: string,
+  lensKey: string,
+  params: { before?: number; limit: number; objectId?: string },
+) => request<JournalPage>(`${journalBase(ontologyKey, lensKey)}${buildQuery(params)}`)
+
+/** One entry with a page of its objects, without values. */
+export const getJournalEntry = (
+  ontologyKey: string,
+  lensKey: string,
+  seq: number,
+  params: { limit: number; offset: number; objectId?: string },
+) => request<JournalEntryDetail>(`${journalBase(ontologyKey, lensKey)}/${seq}${buildQuery(params)}`)
+
+/** One object of an entry with its values before and after. */
+export const getJournalObject = (ontologyKey: string, lensKey: string, seq: number, objectId: string) =>
+  request<JournalObjectDetail>(
+    `${journalBase(ontologyKey, lensKey)}/${seq}/objects/${encodeURIComponent(objectId)}`,
+  )
 
 /* ------------------------------------- AI ------------------------------------ */
 

@@ -42,6 +42,9 @@ const CONTEXT_LINES = 2
 /** A text up to this long without a line break shows as before → after; a longer one as a word diff. */
 const SHORT_TEXT = 60
 
+/** Whether a text shows whole on one line. */
+export const isShortText = (text: string) => text.length <= SHORT_TEXT && !text.includes('\n')
+
 /**
  * Above this many compared pairs a stretch is shown as removed, then added,
  * instead of diffed: the comparison's table grows with the product of both
@@ -222,8 +225,7 @@ export function valueChange(before: DiffValue, after: DiffValue): ValueChange {
   }
   const b = before ?? ''
   const a = after ?? ''
-  const short = (text: string) => text.length <= SHORT_TEXT && !text.includes('\n')
-  if (short(b) && short(a)) return { kind: 'short', before: b, after: a }
+  if (isShortText(b) && isShortText(a)) return { kind: 'short', before: b, after: a }
   return { kind: 'text', parts: foldUnchanged(diffText(b, a)) }
 }
 

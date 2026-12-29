@@ -3,6 +3,7 @@ import {
   Check,
   ChevronsUpDown,
   FileStack,
+  History,
   Layers,
   LayoutDashboard,
   Plus,
@@ -276,6 +277,7 @@ export function Sidebar({
           collapsed={collapsed}
           alert={{ count: submitted, label: 'submitted', tone: 'neutral' }}
         />
+        <NavItem to={`${base}/journal`} label="Journal" icon={History} collapsed={collapsed} />
       </nav>
 
       <div

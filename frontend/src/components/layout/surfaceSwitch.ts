@@ -9,7 +9,7 @@
  *   /w/{lens}/ai[?tab=…]               that lens, the matching assistant tab
  *   /w/{lens}/rulesets                 that lens, Connect tab
  *   /w/{lens} · /explore · /search     that lens, Scope tab
- *   /changesets · /app-data            that lens, Scope tab
+ *   /changesets · /journal · /app-data that lens, Scope tab
  *
  *   Studio                             Workbench
  *   /lenses/{id}[?tab=…]               that lens, the matching page

@@ -250,3 +250,33 @@ describe("the lens", () => {
     expect(response.json().error).toEqual({ code: "RESOURCE_NOT_FOUND", message: "Not Found" });
   });
 });
+
+describe("the OpenAPI document", () => {
+  const base = "/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}/app-data";
+  let paths: Record<string, Record<string, any>>;
+  beforeAll(async () => {
+    paths = (await app.inject({ url: "/openapi.json" })).json().paths;
+  });
+
+  it.each([
+    [base, "get", [200, 401, 403, 404, 422]],
+    [base, "post", [204, 400, 401, 403, 404, 409, 413, 422]],
+    [`${base}/{collection}`, "get", [200, 401, 403, 404, 422]],
+    [`${base}/{collection}/{key}`, "get", [200, 401, 403, 404, 422]],
+    [`${base}/{collection}/{key}`, "put", [200, 201, 400, 401, 403, 404, 409, 413, 422]],
+    [`${base}/{collection}/{key}`, "delete", [204, 401, 403, 404, 409, 422]],
+  ] as const)("names what %s %s answers", (path, method, statuses) => {
+    const operation = paths[path]![method];
+    expect(operation.summary).toEqual(expect.any(String));
+    expect(Object.keys(operation.responses).map(Number)).toEqual(statuses);
+    for (const response of Object.values<any>(operation.responses)) expect(response.description).not.toBe("Default Response");
+    if (operation.responses[204]) expect(operation.responses[204].content).toBeUndefined();
+  });
+
+  it("states the length of a collection and a key", () => {
+    const { parameters } = paths[`${base}/{collection}/{key}`]!.get;
+    const schemaOf = (name: string) => parameters.find((parameter: any) => parameter.name === name).schema;
+    expect(schemaOf("collection")).toMatchObject({ minLength: 1, maxLength: 64 });
+    expect(schemaOf("key")).toMatchObject({ minLength: 1, maxLength: 512 });
+  });
+});

@@ -35,10 +35,19 @@ function name(what: string, max: number) {
   });
 }
 
-export const CollectionName = name("Collection", MAX_COLLECTION_LENGTH).describe(
-  "By convention '{app-slug}.{name}', such as 'my-app.mapping'",
+/** The rule as the OpenAPI document states it; `name` is what enforces it. */
+const documented = (max: number, description: string) => ({
+  minLength: 1,
+  maxLength: max,
+  description: `${description}. No control characters or lone surrogates, and not '.' or '..'. Compared exactly.`,
+});
+
+export const CollectionName = name("Collection", MAX_COLLECTION_LENGTH).meta(
+  documented(MAX_COLLECTION_LENGTH, "By convention '{app-slug}.{name}', such as 'my-app.mapping'"),
 );
-export const RecordKey = name("Key", MAX_APP_DATA_KEY_LENGTH).describe("Chosen by the application, unique in the collection");
+export const RecordKey = name("Key", MAX_APP_DATA_KEY_LENGTH).meta(
+  documented(MAX_APP_DATA_KEY_LENGTH, "Chosen by the application, unique in the collection"),
+);
 
 /** Any JSON value, `null` included; only a missing one is refused. */
 const Value = z.unknown().refine((value) => value !== undefined, "Required").describe("Any JSON value");
@@ -67,8 +76,8 @@ export type AppDataBatchBody = z.infer<typeof AppDataBatchBody>;
 
 /** No upper bound: an application may load a whole collection at once. */
 export const AppDataPageQuery = z.object({
-  limit: z.coerce.number().int().min(1).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).default(50).describe("Items per page, without an upper bound"),
+  offset: z.coerce.number().int().min(0).default(0).describe("Items to skip"),
 });
 type AppDataPageQuery = z.infer<typeof AppDataPageQuery>;
 

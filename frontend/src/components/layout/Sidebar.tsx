@@ -1,4 +1,5 @@
 import {
+  Braces,
   Check,
   ChevronsUpDown,
   FileStack,
@@ -310,6 +311,11 @@ export function Sidebar({
             No entity types in scope.
           </p>
         )}
+      </div>
+
+      {/* Outside the scrolling list, so it stays in view. */}
+      <div className={cn('border-t p-2', collapsed && 'px-1.5')}>
+        <NavItem to={`${base}/app-data`} label="App data" icon={Braces} collapsed={collapsed} />
       </div>
 
       <div

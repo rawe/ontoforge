@@ -326,6 +326,15 @@ export interface RulesetView {
   } | null
 }
 
+/* ----------------------------- runtime — app data ---------------------------- */
+
+/** One record of a client application's app data; the value may be any JSON, `null` too. */
+export interface AppDataRecord {
+  collection: string
+  key: string
+  value: JsonValue
+}
+
 /* ---------------------------- runtime — changesets --------------------------- */
 
 /** `draft`: open to change; `submitted`: frozen and handed over for review. */

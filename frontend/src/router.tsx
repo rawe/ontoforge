@@ -31,6 +31,9 @@ const ChangesetsPage = lazy(() =>
 const ChangesetDetailPage = lazy(() =>
   import('@/pages/workbench/ChangesetDetailPage').then((m) => ({ default: m.ChangesetDetailPage })),
 )
+const AppDataPage = lazy(() =>
+  import('@/pages/workbench/AppDataPage').then((m) => ({ default: m.AppDataPage })),
+)
 const SchemaPage = lazy(() =>
   import('@/pages/studio/SchemaPage').then((m) => ({ default: m.SchemaPage })),
 )
@@ -88,6 +91,7 @@ export const router = createBrowserRouter([
       { path: 'rulesets', element: suspended(<RulesetsPage />) },
       { path: 'changesets', element: suspended(<ChangesetsPage />) },
       { path: 'changesets/:changesetId', element: suspended(<ChangesetDetailPage />) },
+      { path: 'app-data', element: suspended(<AppDataPage />) },
     ],
   },
   {

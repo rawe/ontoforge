@@ -63,6 +63,11 @@ export class ApiError extends Error {
     return this.details?.code === 'PAIR_TAKEN'
   }
 
+  /** An `APP_DATA_NOT_FOUND` answer: the app data record does not exist. */
+  get appDataMissing(): boolean {
+    return this.details?.code === 'APP_DATA_NOT_FOUND'
+  }
+
   /** Search indices affected by a `CASCADE_REQUIRED` conflict, if present. */
   get affectedIndices(): string[] | undefined {
     const affected = this.details?.affectedIndices

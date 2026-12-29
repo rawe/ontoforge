@@ -23,6 +23,7 @@ response bodies are reproduced here except the shared error envelope.
 | Sign-in, users and deployment health | [Sign-in](server.md#sign-in), [Authorization server](server.md#authorization-server), [User management](server.md#user-management), [Exposure](server.md#exposure), [Probes](server.md#probes), [Metrics](server.md#metrics) |
 | Design an ontology | [Modeling REST](modeling-rest.md) |
 | Work with instance data through a lens | [Runtime REST](runtime-rest.md), [Rulesets](runtime-rest.md#rulesets) |
+| Keep an application's own data beside an ontology | [App data](runtime-rest.md#app-data) |
 | Chat with an assistant of a lens or the Studio helper | [Assistants REST](assistants-rest.md) |
 | Connect an MCP client | [MCP](mcp.md) |
 
@@ -37,9 +38,9 @@ response bodies are reproduced here except the shared error envelope.
 | `/api/auth` | Sign-in — the browser session and who is signed in |
 | `/api/users` | User management — principals and their roles; authentication on only |
 | `/api/ontologies/{ontologyKey}/model` | Modeling REST — one ontology's schema and per-lens configuration |
-| `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}` | Runtime REST — one ontology's instance data through one lens |
+| `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}` | Runtime REST — one ontology's instance data through one lens, and its [app data](runtime-rest.md#app-data) |
 | `/api/ontologies/{ontologyKey}/runtime/rulesets` | Ruleset maintenance — one ontology's rulesets, without a lens |
-| `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}/rulesets/{rulesetKey}` | Ruleset runtime REST — the runtime routes through one lens, under one ruleset's rules |
+| `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}/rulesets/{rulesetKey}` | Ruleset runtime REST — the [mirrored](runtime-rest.md#ruleset-mounts) runtime routes through one lens, under one ruleset's rules |
 | `/mcp/ontologies/{ontologyKey}/model` | Modeling MCP server, bound to one ontology |
 | `/mcp/ontologies/{ontologyKey}/runtime/lenses/{lensKey}` | Runtime MCP server, bound to one ontology and one lens |
 | `/mcp/ontologies/{ontologyKey}/runtime/lenses/{lensKey}/rulesets/{rulesetKey}` | Ruleset runtime MCP server, bound to one ontology, one lens and one ruleset |
@@ -70,7 +71,7 @@ This is the single most common source of mistakes against the modeling surface.
 | Surface | Addressed by |
 |---|---|
 | Registry | Ontology key |
-| Runtime REST, everywhere | Keys — ontology key, lens key, ruleset key, type key, property key; instance ids for entities and relations, or an entity's [identity](../capabilities/entity-identity.md) on the identity twin of an entity route |
+| Runtime REST, everywhere | Keys — ontology key, lens key, ruleset key, type key, property key; instance ids for entities and relations, or an entity's [identity](../capabilities/entity-identity.md) on the identity twin of an entity route; an app data record's [collection and key](../capabilities/app-data.md#names), names the application chose |
 | Modeling REST — lenses, entity types, relation types, properties, inclusions | **Internal identifiers**, not keys |
 | Modeling REST — agent configs, saved queries, search profiles, runtime skills, retrievers, navigators | Lens key and the resource key |
 | Modeling REST — search indices | Index key — managed keys included, which carry `~` |
@@ -125,6 +126,9 @@ Entity and relation list routes share one parameter vocabulary.
 
 A list response carries `items`, `total`, `limit` and `offset`. `total` is the count
 before paging. String sorting follows the database's default collation.
+
+The [app data](runtime-rest.md#app-data) lists answer in the same form but take `limit` and
+`offset` alone, `limit` without an upper bound, and always sort by code point.
 
 The complete filter operator set:
 
@@ -246,7 +250,9 @@ another principal answers `404 RESOURCE_NOT_FOUND` with `details.code` of
 `409 RESOURCE_CONFLICT` with `details.code` of `THREAD_FULL`
 ([thread store](../architecture.md#thread-store)). A turn that reaches its step limit ends
 with `VALIDATION_ERROR` and `details.code` of `TOO_MANY_STEPS`
-([turns](../capabilities/threads.md#turns)).
+([turns](../capabilities/threads.md#turns)). An [app data](../capabilities/app-data.md#errors)
+record that does not exist answers `404 RESOURCE_NOT_FOUND` with `details.code` of
+`APP_DATA_NOT_FOUND`.
 
 **A refused relation rules write carries its violations.** A relation rules change — on
 create, update or import — that the stored relations break answers `409
@@ -334,6 +340,7 @@ the role the route needs ([capabilities/authentication.md](../capabilities/authe
 | `GET` of ruleset maintenance | Reader, Proposer or Writer on any lens of the ontology, or Ontology Administrator |
 | Every other ruleset maintenance route | Ontology Administrator |
 | `GET` of a lens's schema and search catalog on the runtime routes, plain and below a ruleset | Reader, Proposer or Writer on that lens, or Ontology Administrator |
+| [App data](runtime-rest.md#app-data) routes | Reader, Proposer or Writer on the lens for `GET`, Writer for `PUT`, `DELETE` and `POST` |
 | Every other runtime route, plain and below a ruleset, and the runtime MCP mounts | Reader, Proposer or Writer on the lens for a route that reads — chat, search and query among them — Proposer or Writer for one that stages — a changeset's check among them — Writer for every other; the operation of each is its ruleset [write access](../capabilities/rulesets.md#write-access-levels) operation |
 | `/api/users`, `/api/ontologies/{ontologyKey}/access` | Platform Administrator or an Ontology Administrator, narrowed per [route](server.md#user-management) |
 
@@ -353,11 +360,12 @@ Reasonable things to look for that are absent everywhere — REST, MCP and the w
 | Absent | Consequence |
 |---|---|
 | Data-wipe endpoint | Instance data is removed one entity or relation at a time; deleting the whole ontology is the only bulk removal |
-| Instance-data export | Transfer moves the design only; data leaves through queries or listing |
+| Instance-data or app-data export | Transfer moves the design only; data leaves through queries or listing |
 | Single-property read on modeling | List the owning type's properties |
 | Cross-lens read | No route or tool sees two lenses at once |
 | Cross-ontology anything | No route or tool sees two ontologies at once; overviews are a client-side concern |
 | Registry over MCP | Ontology management is REST/UI only; `ensure_ontology` is the sole, self-scoped exception |
+| App data over MCP | [App data](../capabilities/app-data.md) is for applications and people: REST and web client only, and no assistant reads it |
 
 Multi-tenancy is absent by design and is discussed in
 [architecture.md](../architecture.md#what-the-architecture-does-not-provide).

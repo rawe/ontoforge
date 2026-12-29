@@ -52,6 +52,13 @@ list request with a page size of one per Children section, which counts only the
 the lens shows; the server's refusal remains the rule, and a refused delete refreshes the
 counts.
 
+**Creating app data checks first.** A put replaces an existing record without a word
+([capabilities/app-data.md](../capabilities/app-data.md#writing)). The [App data](workbench.md#app-data)
+page therefore reads the record before it creates one, and only a not-found answer lets the
+put go out; a record another caller creates in between is still replaced. Editing loads the
+record's current value first, but a change made between opening and saving is overwritten
+without a warning.
+
 **Bulk delete is a client loop.** Deleting a selection issues
 one request at a time, sequentially, advancing a progress indicator and counting failures.
 The outcome is reported as a partial result when some failed. The selection is cleared and
@@ -151,6 +158,8 @@ Workbench addresses live under `/o/{ontologyKey}/w/{lensKey}`, Studio addresses 
 | `/o/{ontologyKey}/w/{lensKey}/rulesets` | The [Rulesets](workbench.md#rulesets) page |
 | `/o/{ontologyKey}/w/{lensKey}/changesets` | The [Changesets](workbench.md#changesets) list |
 | `/o/{ontologyKey}/w/{lensKey}/changesets/{changesetId}` | One changeset's review |
+| `/o/{ontologyKey}/w/{lensKey}/app-data` | The [App data](workbench.md#app-data) page |
+| `/o/{ontologyKey}/w/{lensKey}/app-data?collection={collection}` · `?collection={collection}&key={key}` | The page with that collection selected, and with that record open; both values URL-encoded |
 | `/o/{ontologyKey}/studio` · `/o/{ontologyKey}/studio/schema` | Redirects to the schema graph |
 | `/o/{ontologyKey}/studio/schema/graph` | The [schema graph](schema-editing.md#schema-graph), nothing selected |
 | `/o/{ontologyKey}/studio/schema/graph?sel=entity:{typeKey}` · `?sel=relation:{typeKey}` | The graph with that type selected and revealed, its inspector open |

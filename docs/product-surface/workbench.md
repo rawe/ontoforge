@@ -2,8 +2,8 @@
 
 Find the [home](#home), [type table](#type-table), [entity detail](#entity-detail),
 [Explorer](#explore), [query](#query), [advanced search](#advanced-search),
-[rulesets](#rulesets), [changesets](#changesets), and [assistants](#assistants) screens
-below.
+[rulesets](#rulesets), [changesets](#changesets), [assistants](#assistants), and
+[app data](#app-data) screens below.
 
 ## Shell
 
@@ -14,9 +14,10 @@ trigger, a create-entity trigger, fixed entries for Home, Explore, Query,
 deleted as a red count (a red dot when collapsed), and [Changesets](#changesets), which
 carries the number of submitted changesets of the lens as a grey count (a grey dot when
 collapsed), then a data section listing every entity type the lens exposes, each with
-its type colour. Below: the collapse control and a theme control cycling system → light →
+its type colour, and beneath it, set apart by a line,
+[App data](#app-data). Below: the collapse control and a theme control cycling system → light →
 dark. While a changeset is pinned, a [bar](#changesets) runs above every page. Every
-screen renders through the lens's schema; there is no hand-written per-type interface
+screen but App data renders through the lens's schema; there is no hand-written per-type interface
 anywhere, so adding an entity type immediately produces a table, a form, a detail page,
 palette coverage and canvas support for it.
 
@@ -286,7 +287,7 @@ every open tab follows a pin or a leave at once. While one is pinned:
 - **Every Workbench write is staged** into it instead of written — the entity page's
   edits, delete, unlinks and added relations, a target created on the way included,
   [quick add](finding-and-collecting.md#quick-add) with its parent relation, and a table's bulk delete — except the
-  Explorer canvas's ([Working set](finding-and-collecting.md#working-set)). Each answers with a toast saying it was
+  Explorer canvas's ([Working set](finding-and-collecting.md#working-set)) and those of [App data](#app-data). Each answers with a toast saying it was
   staged — for an entity delete, with how many staged relations at it went too — a bulk
   delete with one for all, linking to the review; live views stay as they are.
 - **A staged create** on the review of a draft offers "Edit values…" — the entity form
@@ -301,3 +302,41 @@ every open tab follows a pin or a leave at once. While one is pinned:
 Three tabs — Agents, Retrievers and Navigators. See [Assistants panel](assistants.md#assistants-panel). Without a language-model
 provider the navigation entry is gone and the screen renders an explanation; see
 [Feature gating](README.md#feature-gating).
+
+## App data
+
+The ontology's [app data](../capabilities/app-data.md): what applications keep beside it, to
+look at and to correct. It shows the same records through every lens, and the entry is there
+for everyone who may open the Workbench, also when there are none. App data appears nowhere
+else in the client, the command palette included.
+
+Collections, records and the open record stand side by side, so the lists stay visible while
+records are viewed. The [address](client-contracts.md#deep-links) names the selected
+collection and the open record.
+
+- **Collections:** their names, sorted, 25 per page. Selecting one lists its records.
+- **Records:** each with its key and a shortened preview of its value, by key, 25 per page. A
+  key field opens the record with exactly the key entered, or says that there is none; there
+  is no search.
+- **The record:** its whole value in one of two views, **Tree** and **Raw**. The page starts
+  with Tree, and the chosen view stays when another record is opened. Either way a button
+  copies the whole value as JSON.
+- **Empty:** "No app data yet", for those who may write with a "New" button.
+
+**Tree** shows the value as a tree whose objects and lists fold one by one or all at once. It
+opens with the top level visible and everything deeper folded; a folded object names how many
+fields it has, a folded list how many elements. Texts, numbers, booleans and `null` differ in
+colour, and long texts are shortened and can be unfolded. **Raw** shows the value as indented,
+highlighted JSON text.
+
+**Editing.** New, edit and delete are offered to Writers of the lens and, with authentication
+off, to everyone. Each takes effect at once, also while a changeset is pinned, and leaves the
+changeset as it is.
+
+- **New** asks for the collection, an existing one or a new name, the key and the value. When
+  the record already exists, the key field says so and nothing is overwritten.
+- **Edit** loads the current value and takes it as JSON text; the collection and the key are
+  fixed. Saving [replaces the whole value](client-contracts.md#client-side-contracts-the-api-does-not-imply).
+- **Delete** asks for confirmation, naming the collection and the key.
+
+Invalid JSON cannot be saved; the message stands at the field.

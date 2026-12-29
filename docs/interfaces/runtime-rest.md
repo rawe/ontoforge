@@ -8,7 +8,7 @@ Find routes for [schema reads](#schema-introspection), [entities](#entities),
 [documents](#documents), [neighbours](#neighbours), [relations](#relations),
 [changesets](#changesets), [search](#search), [OQL](#query),
 [saved queries](#saved-queries), [search profiles](#search-profiles),
-[identity comparison](#entity-identity-comparison),
+[identity comparison](#entity-identity-comparison), [app data](#app-data)
 or [assistant chat and threads](assistants-rest.md#assistant-chat-and-threads).
 
 ## Schema introspection
@@ -252,6 +252,39 @@ Requires a Decision provider, independently of AI and search.
 |---|---|---|
 | POST | `/decisions/compare-entities` | Judge the identity of two supplied partial snapshots of one scoped entity type |
 
+## App data
+
+What applications keep beside the ontology, the same through every lens. Semantics, name
+rules and errors: [capabilities/app-data.md](../capabilities/app-data.md).
+
+| Method | Path | Purpose | Parameters |
+|---|---|---|---|
+| GET | `/app-data` | List the collections, by name | `limit`, `offset` |
+| POST | `/app-data` | Write a batch: put and delete several records, all or none; 204 | — |
+| GET | `/app-data/{collection}` | List a collection's records, by key | `limit`, `offset` |
+| GET | `/app-data/{collection}/{key}` | Read one record | — |
+| PUT | `/app-data/{collection}/{key}` | Create a record or replace its whole value; 201 when created, 200 when replaced | — |
+| DELETE | `/app-data/{collection}/{key}` | Delete one record; 204 | — |
+
+`collection` and `key` are one path segment each and are URL-encoded: `a/b` is `a%2Fb`,
+`a+b` is `a%2Bb`. `limit` is 1 or more without an upper bound, default 50, and `offset` 0 or
+more, default 0.
+
+A record is `{collection, key, value}`; read and put answer it. The put's body is
+`{"value": <any JSON value>}`, for example `{"value": {"remoteId": "c91e"}}`, and a body
+without `value` or with another field is rejected. The batch's body is a
+[list of operations](../capabilities/app-data.md#writing), each `{operation: "put", collection,
+key, value}` or `{operation: "delete", collection, key}` and no other field.
+
+Both lists answer `{items, total, limit, offset}`: the collections as `{collection}`, the
+records as `{key, value}`. A collection without records answers an empty list with `total` 0.
+
+A read or a delete of a record that does not exist answers `RESOURCE_NOT_FOUND` with
+`details.code` of `APP_DATA_NOT_FOUND`; in a batch such a delete is no error. Rejected names,
+operations and parameters answer `VALIDATION_ERROR` with `details.errors`, each
+`{path, message}`. A write held up too long by another one answers `RESOURCE_CONFLICT`, has
+written nothing and may be sent again.
+
 ## Rulesets
 
 Prefix `/api/ontologies/{ontologyKey}/runtime/rulesets`. One ontology's rulesets, without a
@@ -274,7 +307,8 @@ an unknown level one on `writeAccess`. An unknown ruleset is not found on read a
 
 `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}/rulesets/{rulesetKey}` mirrors the
 [runtime REST](#runtime-rest) routes from schema introspection to search profiles, the path
-read included; the AI and entity identity comparison routes are not mirrored. Its root,
+read included; the AI, entity identity comparison and [app data](#app-data) routes are not
+mirrored. Its root,
 `GET` on the prefix itself, answers what `get_ruleset` answers:
 `{key, writeAccess, anchor}`, `anchor` null or `{type, id, name, state, visible, path}`,
 every path step as `{type, id, name}`.

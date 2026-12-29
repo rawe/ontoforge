@@ -31,7 +31,7 @@ key, the optional display name and timestamps. Six operations:
 | Read by key | One row, or an absent result. |
 | Read by display name | One row, or an absent result — display names are unique server-wide, and the pre-write conflict check needs the lookup. |
 | Rename | Set the display name; the key never changes. Absent result when not found. |
-| Delete | Hard cascade: the ontology's physical home and its registry entry go together — schema, lenses, agents, saved queries, search profiles, runtime skills, retrievers, navigators, instances, rulesets, changesets, and every search index. False when not found. |
+| Delete | Hard cascade: the ontology's physical home and its registry entry go together — schema, lenses, agents, saved queries, search profiles, runtime skills, retrievers, navigators, instances, rulesets, changesets, app data, and every search index. False when not found. |
 
 The registry — not the database's own catalog — is the authoritative list of ontologies.
 The store must enforce server-wide uniqueness of the ontology key and the display name;
@@ -133,6 +133,32 @@ save and never decides a state — the service does — so a deleted entity leav
 anchors that name it in place. The runtime store hands out the ruleset store of its own
 ontology. Rulesets are not part of any export read, and registry delete removes them.
 
+## The app data store
+
+The app data store holds what client applications keep beside an ontology
+([app data](../capabilities/app-data.md)): records, each a JSON value under a collection and
+a key. Its operations are in [stores.md](stores.md#data-side). It carries no reference to
+schema, lenses or instances, and the runtime store hands out the one of its own ontology.
+
+- **Names compare exactly and sort by code point.** Case, spaces and Unicode normalization
+  count, and no collation of the database may show in the order. The store checks no name;
+  the service does.
+- **A value comes back as the same JSON value**, whatever JSON value it is: a stored `null`
+  is a record, and a text may hold any character, U+0000 included. The store never
+  interprets a value. The order of an object's fields and numbers beyond an IEEE 754 double
+  are not promised.
+- **Each write is a transaction of its own**, never part of a [unit of work](#transactions),
+  and has every effect or none. It neither checks nor advances the design revision, and
+  waits for no design change and no data write.
+- **Writers of one ontology take turns**, so two batches naming the same records in
+  different orders never deadlock. A write that waits more than five seconds for another is
+  a conflict and has written nothing. Writers of other ontologies are unaffected.
+- **Reads take no lock** and wait for no writer. A list returns its page and the total from
+  one state.
+
+App data is not part of any export read, deleting a lens leaves it, and registry delete
+removes it.
+
 ## The design revision
 
 Each ontology's [design revision](../architecture.md#design-revision) is created with the
@@ -150,9 +176,9 @@ revision is still the one the caller names, so nothing commits against a design 
 changed. Every operation of that store, and of the ruleset and changeset stores it hands
 out, runs on that connection; this and a design change are the exceptions to every
 operation owning its connection. Anything that would take a second connection inside the
-work — a nested unit of work, the full-schema retrieval, the search-index or navigator
-store — fails as a programming error, so the work can never wait for a connection it holds
-itself. Every data write uses it, a changeset's commit included.
+work — a nested unit of work, the full-schema retrieval, the search-index, navigator or
+app data store — fails as a programming error, so the work can never wait for a connection
+it holds itself. Every write of instance data uses it, a changeset's commit included.
 
 ## The changeset store
 
@@ -226,7 +252,8 @@ conflicts, but the store must itself enforce, within each ontology, uniqueness o
 lens's internal id, key and name; each entity type's internal id and key; each relation
 type's internal id and key; each property definition's internal id; each agent
 configuration's internal id; each saved query's internal id; each search index's key; and
-each entity instance's id; each entity's identity within its type key — and, server-wide, each ontology's key and display name. A concurrent pair of writes
+each entity instance's id; each entity's identity within its type key; each app data record's
+key within its collection — and, server-wide, each ontology's key and display name. A concurrent pair of writes
 must produce a conflict, not a duplicate. Lookup of instances by type key must be
 indexed — every listing depends on it.
 

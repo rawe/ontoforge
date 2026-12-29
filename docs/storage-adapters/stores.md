@@ -218,6 +218,16 @@ and its length in characters. The sixth returns the type key of each entity of a
 ids and reads none of its properties. An unknown id is left out; an id that cannot be an
 instance id matches nothing.
 
+**App data.** Six operations on the ontology's app data store, whose guarantees are in
+[the contract](contract.md#the-app-data-store). Read one record by collection and key,
+absent when there is none — which a stored JSON `null` is not. List a collection's records
+by key, a limit and an offset given, with how many it has; an unknown collection is an empty
+page. List the names of the collections that hold a record, paged the same way, with how many
+there are. Put a record, creating it or replacing its whole value, and return which of the
+two it was. Delete a record, false when there was none. Run a batch of puts and deletes, all
+or none, in which a delete of a missing record is no error; the caller names each record at
+most once.
+
 **Traversal.** Given an entity id, a direction of incoming, outgoing or both, an optional
 relation type key filter, a limit, and property definitions keyed by type key — the same
 row-conversion guide the by-id reads carry, covering whatever types the neighbourhood may

@@ -76,9 +76,9 @@ export interface Querier {
 
 /** Transaction isolation. REPEATABLE READ is used only by modeling's
  * `getFullSchema`, runtime's `getFullSchemaWithLensInclusions` (their
- * coherent-snapshot obligation) and the app data lists (a page and its
- * total of one state); everything else stays at the READ COMMITTED
- * default. */
+ * coherent-snapshot obligation), the app data lists (a page and its total
+ * of one state) and the journal's reads (an answer of one journal);
+ * everything else stays at the READ COMMITTED default. */
 export type IsolationLevel = "READ COMMITTED" | "REPEATABLE READ";
 
 let pool: pg.Pool | null = null;

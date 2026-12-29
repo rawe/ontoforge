@@ -240,10 +240,11 @@ describe("PostgreSQL physical catalog", () => {
     expect(rules.get("relation_type_source_fk")).toBe("r"); // RESTRICT
     expect(rules.get("relation_type_target_fk")).toBe("r");
     // The service guards deleting a name property; the FK is checked at
-    // commit, so a type and its name property can be written together.
+    // commit, so a type and its name property can be written together. The
+    // objects of a journal entry are captured before the entry is written.
     expect(rules.get("entity_type_name_property_fk")).toBe("a"); // NO ACTION
     const deferred = result.rows.filter((row) => row.deferred === true).map((row) => row.name);
-    expect(deferred).toEqual(["entity_type_name_property_fk"]);
+    expect(deferred.sort()).toEqual(["entity_type_name_property_fk", "journal_object_entry_fk"]);
     const special = ["relation_type_source_fk", "relation_type_target_fk", "entity_type_name_property_fk"];
     for (const [name, rule] of rules) {
       if (!special.includes(name)) {

@@ -14,10 +14,10 @@
  * `STORAGE_VERSION` directly.
  *
  * Changing the layout within a major line: change the ontology DDL, add
- * one step that only adds (tables, columns with a default, indexes) and
- * raise `STORAGE_VERSION` to its `to`. A released step is frozen — it
- * carries its own statements, never a constant shared with the DDL. A
- * major release deletes the steps of the previous major line and sets
+ * one step that only adds (tables, columns with a default, indexes,
+ * functions, triggers) and raise `STORAGE_VERSION` to its `to`. A released
+ * step is frozen — it carries its own statements, never a constant shared
+ * with the DDL. A major release deletes the steps of the previous major line and sets
  * `OLDEST_UPGRADABLE_VERSION` to the version that line ended on; its one
  * major step may also rewrite data, so a step's action is a statement or
  * a function over the namespace.
@@ -33,7 +33,7 @@ import type { Querier } from "./errors.js";
 import { searchPathStatement } from "./errors.js";
 
 /** The layout this code creates and serves. */
-export const STORAGE_VERSION = 17;
+export const STORAGE_VERSION = 18;
 
 /** The version the previous major line ended on; older storage is refused. */
 export const OLDEST_UPGRADABLE_VERSION = 8;
@@ -197,6 +197,107 @@ const STEPS: Step[] = [
   value      json NOT NULL,
   CONSTRAINT app_data_pk PRIMARY KEY (collection, key)
 )`,
+    ],
+  },
+  {
+    // The journal: settings and counter, entries and their objects, and the
+    // triggers that capture instance writes, disabled until it is on.
+    to: 18,
+    actions: [
+      `CREATE TABLE journal (
+  singleton      boolean NOT NULL DEFAULT true CONSTRAINT journal_pk PRIMARY KEY
+                         CONSTRAINT journal_singleton CHECK (singleton),
+  enabled        boolean NOT NULL DEFAULT false,
+  head           bigint  NOT NULL DEFAULT 0,
+  retention_days integer
+)`,
+      `INSERT INTO journal DEFAULT VALUES`,
+      `CREATE TABLE journal_entry (
+  seq      bigint      CONSTRAINT journal_entry_pk PRIMARY KEY,
+  entry_id uuid        NOT NULL CONSTRAINT journal_entry_id_unique UNIQUE,
+  at       timestamptz NOT NULL,
+  note     text
+)`,
+      `CREATE TABLE journal_object (
+  entry_id   uuid   NOT NULL CONSTRAINT journal_object_entry_fk
+                    REFERENCES journal_entry (entry_id) ON DELETE CASCADE
+                    DEFERRABLE INITIALLY DEFERRED,
+  object_id  uuid   NOT NULL,
+  kind       text   NOT NULL,
+  type_key   text   NOT NULL,
+  action     text   NOT NULL,
+  from_id    uuid,
+  to_id      uuid,
+  properties text[],
+  before     jsonb,
+  after      jsonb,
+  CONSTRAINT journal_object_pk PRIMARY KEY (entry_id, object_id)
+)`,
+      `CREATE INDEX journal_object_object_id_idx ON journal_object (object_id)`,
+      `CREATE INDEX journal_object_from_id_idx ON journal_object (from_id)`,
+      `CREATE INDEX journal_object_to_id_idx ON journal_object (to_id)`,
+      `CREATE FUNCTION journal_capture() RETURNS trigger LANGUAGE plpgsql AS $capture$
+DECLARE
+  entry uuid := nullif(current_setting('ontoforge.journal_entry', true), '');
+  ends text := CASE TG_TABLE_NAME WHEN 'relation' THEN 'r.from_id, r.to_id'
+                                  ELSE 'NULL::uuid AS from_id, NULL::uuid AS to_id' END;
+  written text := CASE TG_OP
+    WHEN 'INSERT' THEN 'SELECT r.id, r.type_key, %s, NULL::jsonb AS old, r.props AS new FROM new_rows r'
+    WHEN 'DELETE' THEN 'SELECT r.id, r.type_key, %s, r.props AS old, NULL::jsonb AS new FROM old_rows r'
+    ELSE 'SELECT r.id, r.type_key, %s, o.props AS old, r.props AS new
+            FROM new_rows r JOIN old_rows o ON o.id = r.id WHERE o.props <> r.props' END;
+BEGIN
+  EXECUTE format($statement$
+    WITH written AS (%s),
+    state AS (
+      SELECT w.id, w.type_key, w.from_id, w.to_id, w.new,
+             CASE e.action WHEN 'create' THEN NULL
+                           WHEN 'update' THEN (w.old - e.properties) || e.before
+                           WHEN 'delete' THEN e.before
+                           ELSE w.old END AS old
+        FROM written w LEFT JOIN journal_object e ON e.entry_id = $1 AND e.object_id = w.id),
+    net AS (
+      SELECT s.id, s.type_key, s.from_id, s.to_id, d.keys, d.before, d.after,
+             CASE WHEN s.old IS NULL AND s.new IS NULL THEN NULL
+                  WHEN s.old IS NULL THEN 'create'
+                  WHEN s.new IS NULL THEN 'delete'
+                  WHEN d.keys IS NOT NULL THEN 'update' END AS action
+        FROM state s CROSS JOIN LATERAL (
+          SELECT array_agg(key ORDER BY key COLLATE "C") AS keys,
+                 coalesce(jsonb_object_agg(key, o.value) FILTER (WHERE o.value IS NOT NULL), '{}') AS before,
+                 coalesce(jsonb_object_agg(key, n.value) FILTER (WHERE n.value IS NOT NULL), '{}') AS after
+            FROM jsonb_each(s.old) o FULL JOIN jsonb_each(s.new) n USING (key)
+           WHERE left(key, 1) <> '_' AND o.value IS DISTINCT FROM n.value) d),
+    undone AS (
+      DELETE FROM journal_object e
+       WHERE e.entry_id = $1 AND e.object_id = ANY (ARRAY(SELECT id FROM net WHERE action IS NULL)))
+    INSERT INTO journal_object (entry_id, object_id, kind, type_key, action, from_id, to_id, properties, before, after)
+    SELECT $1, id, $2, type_key, action, from_id, to_id,
+           CASE action WHEN 'update' THEN keys END,
+           CASE action WHEN 'create' THEN NULL ELSE before END,
+           CASE action WHEN 'delete' THEN NULL ELSE after END
+      FROM net WHERE action IS NOT NULL
+    ON CONFLICT (entry_id, object_id) DO UPDATE
+       SET action = EXCLUDED.action, properties = EXCLUDED.properties,
+           before = EXCLUDED.before, after = EXCLUDED.after
+  $statement$, format(written, ends)) USING entry, TG_TABLE_NAME;
+  RETURN NULL;
+END
+$capture$`,
+      `CREATE TRIGGER entity_journal_insert AFTER INSERT ON entity
+  REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+      `CREATE TRIGGER entity_journal_update AFTER UPDATE ON entity
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+      `CREATE TRIGGER entity_journal_delete AFTER DELETE ON entity
+  REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+      `ALTER TABLE entity DISABLE TRIGGER USER`,
+      `CREATE TRIGGER relation_journal_insert AFTER INSERT ON relation
+  REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+      `CREATE TRIGGER relation_journal_update AFTER UPDATE ON relation
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+      `CREATE TRIGGER relation_journal_delete AFTER DELETE ON relation
+  REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+      `ALTER TABLE relation DISABLE TRIGGER USER`,
     ],
   },
 ];

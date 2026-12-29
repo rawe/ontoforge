@@ -47,6 +47,7 @@ import type {
   DesignChangeOptions,
   DesignRevision,
   ModelingStore,
+  JournalStore,
   NavigatorStore,
   RelationRule,
   RelationRules,
@@ -69,6 +70,7 @@ import {
 } from "./errors.js";
 import { camelizeRow, camelizeRows, isUuid } from "./rows.js";
 import { LENS_COLS, readTypesWithProperties, splitInclusions } from "./schemaRead.js";
+import { PostgresJournalStore } from "./journalStore.js";
 import { PostgresNavigatorStore } from "./navigatorStore.js";
 import { PostgresSearchIndexStore } from "./searchIndexStore.js";
 
@@ -315,6 +317,13 @@ export class PostgresModelingStore implements ModelingStore {
       throw new Error("An unbound modeling store has no navigators");
     }
     return new PostgresNavigatorStore(this.namespace, this.bound);
+  }
+
+  journal(): JournalStore {
+    if (this.namespace === undefined) {
+      throw new Error("An unbound modeling store has no journal");
+    }
+    return new PostgresJournalStore(this.namespace);
   }
 
   async changeDesign<T>(

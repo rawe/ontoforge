@@ -41,9 +41,10 @@
  * - The create with a parent relation writes both rows and their search
  *   work in one transaction.
  * - `transaction` holds the design shared and checks the revision first
- *   (`design.ts`), then hands its work a store bound to one connection: the
- *   two doors, and the ruleset and changeset stores' doors, take the bound
- *   querier instead of the pool. The neutral reads (`parentsOf`,
+ *   (`design.ts`), names the journal entry its changes are captured under
+ *   (`journalStore.ts`), then hands its work a store bound to one
+ *   connection: the two doors, and the ruleset, changeset and journal
+ *   stores' doors, take the bound querier instead of the pool. The neutral reads (`parentsOf`,
  *   `childrenOf`, `lockTargets`, `getEntitiesByIdsHashed`,
  *   `getRelationsByIds`, `getEntityTypes`) serve a changeset's checks and commit
  *   validation; `lockTargets` and a locking `childrenOf` hold their rows
@@ -63,6 +64,7 @@ import type {
   EntityUpdateRow,
   FilterCondition,
   InstanceDeleteRow,
+  JournalStore,
   LockedTarget,
   NavigatorStore,
   NeighborEntry,
@@ -100,6 +102,7 @@ import { camelizeRow, isUuid } from "./rows.js";
 import { LENS_COLS, readTypesWithProperties, splitInclusions } from "./schemaRead.js";
 import { PostgresAppDataStore } from "./appDataStore.js";
 import { PostgresChangesetStore } from "./changesetStore.js";
+import { openJournalEntry, PostgresJournalStore } from "./journalStore.js";
 import { PostgresNavigatorStore } from "./navigatorStore.js";
 import { PostgresRulesetStore } from "./rulesetStore.js";
 import { applySearchWritePlan, applySearchWritePlans, PostgresSearchIndexStore } from "./searchIndexStore.js";
@@ -234,6 +237,7 @@ export class PostgresRuntimeStore implements RuntimeStore {
   transaction<T>(design: DesignRevision, work: (store: RuntimeStore) => Promise<T>): Promise<T> {
     return withBoundTransaction(async (querier) => {
       if (!sameDesign(await holdDesignShared(querier), design)) throw new DesignChangedError();
+      await openJournalEntry(querier);
       return work(new PostgresRuntimeStore(this.ontologyKey, this.namespace, querier));
     }, this.namespace);
   }
@@ -303,6 +307,13 @@ export class PostgresRuntimeStore implements RuntimeStore {
       throw new Error("An unbound runtime store has no app data");
     }
     return new PostgresAppDataStore(this.namespace);
+  }
+
+  journal(): JournalStore {
+    if (this.namespace === undefined) {
+      throw new Error("An unbound runtime store has no journal");
+    }
+    return new PostgresJournalStore(this.namespace, this.bound);
   }
 
   // ------------------------------------------------------------------

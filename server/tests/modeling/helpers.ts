@@ -6,17 +6,18 @@
 import { vi, type Mock } from "vitest";
 
 import type { ModelingStore } from "../../src/core/ports.js";
+import { createMockJournalStore, type MockJournalStore } from "../mockJournalStore.js";
 import { createMockNavigatorStore, type MockNavigatorStore } from "../mockNavigatorStore.js";
 import { createMockSearchIndexStore, type MockSearchIndexStore } from "../mockSearchIndexStore.js";
 
 export const NOW = new Date("2025-01-01T12:00:00.000Z");
 
 /** Every port method as a mock — completeness is compiler-enforced. The
- * search-index and navigator stores it hands out are mocks too (`indices`,
- * `navigatorStore`). */
+ * search-index, navigator and journal stores it hands out are mocks too
+ * (`indices`, `navigatorStore`, `journalStore`). */
 export type MockModelingStore = {
   [K in keyof ModelingStore]: Mock;
-} & { indices: MockSearchIndexStore; navigatorStore: MockNavigatorStore };
+} & { indices: MockSearchIndexStore; navigatorStore: MockNavigatorStore; journalStore: MockJournalStore };
 
 /**
  * A mock store whose reads default to "nothing stored". Tests override
@@ -25,11 +26,14 @@ export type MockModelingStore = {
 export function createMockModelingStore(): MockModelingStore {
   const indices = createMockSearchIndexStore();
   const navigatorStore = createMockNavigatorStore();
+  const journalStore = createMockJournalStore();
   const store: MockModelingStore = {
     indices,
     navigatorStore,
+    journalStore,
     searchIndices: vi.fn(() => indices),
     navigators: vi.fn(() => navigatorStore),
+    journal: vi.fn(() => journalStore),
     // A design change hands its work the mock itself.
     changeDesign: vi.fn(async (work: (store: ModelingStore) => Promise<unknown>) => work(store)),
     createLens: vi.fn(),

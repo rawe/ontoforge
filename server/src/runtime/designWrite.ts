@@ -52,7 +52,8 @@ export async function loadDesign(
 /**
  * One data write: `work` runs inside a transaction checked against the
  * design `loaded` and `search` describe, with the store bound to it —
- * every read, check and write of `work` goes through `tx`.
+ * every read, check and write of `work` goes through `tx`. What it changed
+ * is one journal entry, when the journal is on.
  */
 export function writeWithDesign<T>(
   lensKey: string,
@@ -61,6 +62,10 @@ export function writeWithDesign<T>(
 ): Promise<T> {
   return retryOnDesignChange(store, async (current) => {
     const { loaded, search } = await loadDesign(lensKey, store, current);
-    return store.transaction(loaded.design, (tx) => work(tx, loaded, search));
+    return store.transaction(loaded.design, async (tx) => {
+      const answer = await work(tx, loaded, search);
+      await tx.journal().finish(null);
+      return answer;
+    });
   });
 }

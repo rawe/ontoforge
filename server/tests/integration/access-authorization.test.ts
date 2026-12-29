@@ -252,6 +252,58 @@ describe("authorization with authentication on", () => {
     expect((await as("bob", "POST", `${visitor}/changesets`, {})).status).toBe(201);
   });
 
+  it("app data: every lens role reads all of it, only a Writer writes, and the refusal names that role", async () => {
+    const appData = `${visitor}/app-data`;
+    const record = `${appData}/my-app.mapping/7f3a`;
+    const put = [{ operation: "put", collection: "my-app.mapping", key: "81b0", value: 1 }];
+    const carol = `${fair}/runtime/lenses/staff/app-data`;
+    expect((await as("carol", "GET", "/api/ontologies")).status).toBe(200);
+    await grant("creator", "carol", { role: "proposer", ontologyKey: "fair", lensKey: "staff" });
+
+    expect((await as("bob", "PUT", record, { value: { remoteId: "c91e" } })).status).toBe(201);
+    expect((await as("bob", "POST", appData, put)).status).toBe(204);
+
+    // Written through `visitor`, read through both lenses; a role on one is none on the other.
+    for (const [subject, base] of [["alice", appData], ["bob", appData], ["carol", carol]] as const) {
+      expect((await as(subject, "GET", base)).body).toMatchObject({ items: [{ collection: "my-app.mapping" }], total: 1 });
+      expect((await as(subject, "GET", `${base}/my-app.mapping`)).body.total).toBe(2);
+      expect((await as(subject, "GET", `${base}/my-app.mapping/7f3a`)).body.value).toEqual({ remoteId: "c91e" });
+    }
+    const unknown = { code: "RESOURCE_NOT_FOUND", message: "Lens 'visitor' not found" };
+    expect((await as("carol", "GET", record)).body.error).toEqual(unknown);
+    expect((await as("carol", "PUT", record, { value: 0 })).body.error).toEqual(unknown);
+
+    for (const [subject, base, role, lens] of [
+      ["alice", appData, "Reader", "visitor"],
+      ["carol", carol, "Proposer", "staff"],
+    ] as const) {
+      const error = { code: "FORBIDDEN", message: `${role} on lens '${lens}' cannot write this; it needs the Writer role` };
+      for (const refused of [
+        await as(subject, "PUT", `${base}/my-app.mapping/7f3a`, { value: 0 }),
+        await as(subject, "DELETE", `${base}/my-app.mapping/7f3a`),
+        await as(subject, "POST", base, put),
+      ]) {
+        expect(refused.status).toBe(403);
+        expect(refused.body.error).toEqual(error);
+      }
+    }
+    // Administrators without a lens role read none of it; the anonymous are not signed in.
+    for (const subject of ["creator", "admin"]) {
+      expect((await as(subject, "GET", appData)).status).toBe(403);
+      expect((await as(subject, "GET", record)).status).toBe(403);
+      expect((await as(subject, "PUT", record, { value: 0 })).status).toBe(403);
+    }
+    expect((await as(null, "GET", appData)).status).toBe(401);
+    expect((await as(null, "DELETE", record)).status).toBe(401);
+    // A signed-in caller without any role here does not learn the ontology exists.
+    await as("dave", "GET", "/api/ontologies");
+    expect((await as("dave", "GET", appData)).status).toBe(404);
+
+    expect((await as("bob", "GET", record)).body.value).toEqual({ remoteId: "c91e" });
+    const role = (await access.assignmentsOf(await idOf("carol")))[0]!;
+    expect((await as("creator", "DELETE", `/api/users/${await idOf("carol")}/assignments/${role.id}`)).status).toBe(204);
+  });
+
   it("user management: an Ontology Administrator manages lens roles within its ontologies only", async () => {
     const aliceId = await idOf("alice");
     expect((await as("creator", "POST", `/api/users/${aliceId}/assignments`, { role: "ontology_admin", ontologyKey: "fair" })).status).toBe(403);

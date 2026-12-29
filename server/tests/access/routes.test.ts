@@ -100,10 +100,10 @@ describe("every registered route has a need", () => {
       "ontology-member": 2,
       "ontology-admin": 68,
       "lens:read+admin": 30,
-      "lens:read": 62,
+      "lens:read": 65,
       "lens:stage": 18,
       "lens:commit": 2,
-      "lens:write": 20,
+      "lens:write": 23,
     });
   });
 });
@@ -175,6 +175,12 @@ describe("needOf", () => {
     ["POST", `${L}/ai/assistants/retrievers/:assistantKey/retrieve`, read],
     ["GET", `${L}/ai/assistants/navigators/:assistantKey/threads/:threadId`, read],
     ["POST", `${L}/decisions/compare-entities`, read],
+    ["GET", `${L}/app-data`, read],
+    ["HEAD", `${L}/app-data/:collection`, read],
+    ["GET", `${L}/app-data/:collection/:key`, read],
+    ["PUT", `${L}/app-data/:collection/:key`, { kind: "lens", operation: "write", unstageable: true }],
+    ["DELETE", `${L}/app-data/:collection/:key`, { kind: "lens", operation: "write", unstageable: true }],
+    ["POST", `${L}/app-data`, { kind: "lens", operation: "write", unstageable: true }],
     ["GET", `${M}/`, read],
     ["GET", `${M}/schema/entity-types`, design],
     ["GET", `${M}/search-indices`, design],
@@ -196,6 +202,7 @@ describe("needOf", () => {
     ["GET", `${L}/nope`],
     ["PUT", `${L}/entities/:entityTypeKey`],
     ["GET", `${L}/`],
+    ["GET", `${M}/app-data`],
     ["GET", "/mcp/nope"],
   ])("%s %s has none", (method, url) => {
     expect(needOf(method, url)).toBeUndefined();

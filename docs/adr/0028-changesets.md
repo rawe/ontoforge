@@ -65,6 +65,8 @@ plan, and ending a changeset does not add a retained-record or tombstone lifecyc
 - **Submit running commit validation.** A plan with a fault its proposer cannot fix could
   never be handed over.
 - **A tombstone, or the kept row, of an ended changeset.** It adds a second lifecycle and
-  a sweep for a record that, without users, names nobody.
+  a sweep for a record that, without users, names nobody. What a commit changed is in the
+  ontology's [journal](0040-journal-captured-in-the-writing-transaction.md), which covers
+  every way of writing.
 - **Changesets of the ontology rather than of a lens.** A reviewer would commit values
   their lens cannot see, and reaching a changeset from any lens bends the binding by URL.

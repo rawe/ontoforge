@@ -47,7 +47,8 @@ the schema and all instance data with it.)
 
 One thing reached through a lens is not subject to it: the app data applications keep
 beside the ontology is the same through every lens, and the lens decides only who may
-read and write it ([app-data.md](app-data.md#what-belongs-there)).
+read and write it ([app-data.md](app-data.md#what-belongs-there)). The ontology's
+[journal](journal.md#through-a-lens), by contrast, is filtered like the data itself.
 
 ## Unscoped and scoped
 

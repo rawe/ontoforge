@@ -21,7 +21,9 @@ cannot express. Matching by meaning is [search](search.md); long-text values are
 
 Deliberately absent, because each is easily assumed:
 
-- **No versioning, no soft delete, no audit trail.** A delete is immediate and final.
+- **No versioning, no soft delete, no audit trail.** A delete is immediate and final. The
+  [journal](journal.md), when it is on, records what changed and the values before, but not
+  who changed it, and restores nothing.
 - **No optimistic concurrency.** Immediate entity and relation writes are last-write-wins.
   Only document range writes offer a guard, and a staged update, whose commit is rejected
   when the values it was staged against have changed ([drift](changesets.md#drift)).

@@ -40,6 +40,9 @@ they belong to, because that is where they belong ([agents.md](agents.md),
 > ([app-data.md](app-data.md)) is neither exported nor imported, and an import leaves the
 > target's app data as it is.
 
+> **The journal is not part of the format,** nor are its settings
+> ([journal.md](journal.md)). An import changes the design only and leaves no entry.
+
 > **The ontology's identity is not part of the format either.** No ontology key and no
 > display name appear in the document. An ontology's key is addressing, chosen by
 > whoever creates the target — never content. "Identifiers regenerated, keys preserved"

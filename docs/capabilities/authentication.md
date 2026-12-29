@@ -110,8 +110,8 @@ A client signs in with the authorization code flow and PKCE.
 |---|---|---|
 | Platform Administrator | The platform | Grants full access to [user management](#user-management). Allows the principal to list every ontology and lens to assign roles, but does not itself grant access to designs or data. |
 | Ontology Creator | The platform | Allows the principal to create ontologies. The creator is assigned the Ontology Administrator role on each new ontology. This role alone grants no access to other ontologies. |
-| Ontology Administrator | One ontology | Grants full access to the ontology's design through all modeling routes and the modeling MCP mount, and to each lens's schema and search catalog on its runtime routes. Allows the principal to manage the ontology's rulesets, rename or delete the ontology, and grant Reader, Proposer or Writer roles on its lenses. Access to data requires a lens role, which the principal may assign to itself. |
-| Reader | One lens | Allows read operations through the lens, including access to schema, data, documents, search, queries, saved queries, search profiles, runtime skills, assistants, the principal's own threads, changesets, and [app data](#app-data). Also grants read access to the lens's design and the ontology's rulesets. |
+| Ontology Administrator | One ontology | Grants full access to the ontology's design through all modeling routes and the modeling MCP mount, and to each lens's schema and search catalog on its runtime routes. Allows the principal to manage the ontology's rulesets, set up its journal, rename or delete the ontology, and grant Reader, Proposer or Writer roles on its lenses. Access to data requires a lens role, which the principal may assign to itself. |
+| Reader | One lens | Allows read operations through the lens, including access to schema, data, documents, search, queries, saved queries, search profiles, runtime skills, assistants, the principal's own threads, changesets, [the journal](#the-journal), and [app data](#app-data). Also grants read access to the lens's design and the ontology's rulesets. |
 | Proposer | One lens | Grants all Reader permissions and allows proposing changes through changesets: starting them, staging writes into them, and checking, submitting, unsubmitting, and discarding them. Does not allow direct writes to data or documents, writes to app data, or committing a changeset; a Writer commits it. |
 | Writer | One lens | Grants all Proposer permissions and allows all write operations permitted by the lens, including direct writes to data and documents and committing changesets, and writes to app data. |
 
@@ -126,6 +126,13 @@ Each lens role allows exactly what one level of a ruleset's
 on a ruleset mount, the [ruleset](rulesets.md) selected by the URL. The lower of the
 role's and the ruleset's level applies. Agents remain read-only regardless of the
 caller's role.
+
+### The journal
+
+Every lens role reads the [journal](journal.md) through its lens. **It therefore also sees
+values that were overwritten or deleted**, of the types and properties the lens shows.
+Administrators without a lens role are refused, as for any data. Switching the journal on or
+off and setting its retention belong to the Ontology Administrator.
 
 ### App data
 

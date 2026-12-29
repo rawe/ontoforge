@@ -31,7 +31,7 @@ key, the optional display name and timestamps. Six operations:
 | Read by key | One row, or an absent result. |
 | Read by display name | One row, or an absent result — display names are unique server-wide, and the pre-write conflict check needs the lookup. |
 | Rename | Set the display name; the key never changes. Absent result when not found. |
-| Delete | Hard cascade: the ontology's physical home and its registry entry go together — schema, lenses, agents, saved queries, search profiles, runtime skills, retrievers, navigators, instances, rulesets, changesets, app data, and every search index. False when not found. |
+| Delete | Hard cascade: the ontology's physical home and its registry entry go together — schema, lenses, agents, saved queries, search profiles, runtime skills, retrievers, navigators, instances, rulesets, changesets, app data, the journal, and every search index. False when not found. |
 
 The registry — not the database's own catalog — is the authoritative list of ontologies.
 The store must enforce server-wide uniqueness of the ontology key and the display name;
@@ -173,12 +173,46 @@ connection, with read-committed isolation: it commits when the work returns and 
 when it throws. The transaction first holds the ontology's design shared — design changes
 wait for it, other data writes do not — and fails with a conflict unless the design
 revision is still the one the caller names, so nothing commits against a design that
-changed. Every operation of that store, and of the ruleset and changeset stores it hands
-out, runs on that connection; this and a design change are the exceptions to every
+changed. Every operation of that store, of the ruleset and changeset stores it hands out, and the
+journal store's finish, runs on that connection; this and a design change are the exceptions to every
 operation owning its connection. Anything that would take a second connection inside the
 work — a nested unit of work, the full-schema retrieval, the search-index, navigator or
 app data store — fails as a programming error, so the work can never wait for a connection
 it holds itself. Every write of instance data uses it, a changeset's commit included.
+
+## The journal store
+
+The journal store keeps an ontology's [journal](../capabilities/journal.md). Its operations
+are in [stores.md](stores.md#data-side). Both the modeling and the runtime store hand out the
+one of their own ontology.
+
+- **Capturing is the adapter's own work.** While the journal is on, every entity and relation
+  that a [unit of work](#transactions) creates, changes or deletes is captured, with its values
+  before and after. That includes relations deleted along with their entity, one created just
+  before the delete by another transaction among them. No caller announces a change, and how
+  the adapter sees it is its own business.
+- **What counts is the difference** between the state before the transaction and after it, in
+  property values and existence only. An object written several times is captured once; one
+  whose changes cancel out is not captured. Identities, timestamps and what the adapter keeps
+  beside the properties do not count.
+- **Finish turns the captured changes into one entry** under the next number, with a note or
+  none, and does nothing when there are none. It is the last step of every unit of work that
+  writes instance data. A unit of work that captured changes and ends without it fails.
+- **Numbers have no gap and follow the commit order.** Finish holds the ontology's counter
+  until the transaction ends, so writers wait there for each other, at most five seconds, then
+  fail as a conflict. Whatever else may wait therefore comes before finish.
+- **Reads answer from one snapshot**, absent while the journal is off. The service hands them
+  the types and property keys the reader may see and, optionally, one object id; the store
+  applies both before any limit or count, and answers the design revision of the snapshot for
+  the service to compare. Only the read of one object reads values.
+- **Switching holds the design exclusively**, so no write is captured in part, and does not
+  advance the design revision. Switching off deletes every entry and sets the counter to 0.
+- **Deleting expired entries** takes at most a given number per call, from the oldest on and
+  never past one that has not expired, by the storage's clock. It waits for no writer and no
+  writer for it; while another caller is at it in the ontology, it does nothing.
+
+The journal and its settings are not part of any export read, and registry delete removes
+them.
 
 ## The changeset store
 

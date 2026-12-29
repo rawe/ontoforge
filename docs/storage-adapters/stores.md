@@ -228,6 +228,18 @@ two it was. Delete a record, false when there was none. Run a batch of puts and 
 or none, in which a delete of a missing record is no error; the caller names each record at
 most once.
 
+**Journal.** Seven operations on the ontology's journal store, whose guarantees are in
+[the contract](contract.md#the-journal-store). Read the settings: on or off, and the
+retention in days or none. Change either or both, returning the settings in force; a value
+already in force changes nothing. Finish the entry of the unit of work, with a note or none.
+List entries: above a number ascending, or the newest or those below a number descending, a
+limit given, each with how many objects are in scope and those objects unless there are more
+than a given number; beside them the highest number given, the lowest one kept and the design
+revision. Read one entry with a page of its objects in scope, entities first, then relations,
+each by id; absent when none is in scope, while an object id that matches nothing leaves the
+entry with an empty page. Read one object of an entry with its values in scope. Delete expired
+entries, up to a given number, and return how many.
+
 **Traversal.** Given an entity id, a direction of incoming, outgoing or both, an optional
 relation type key filter, a limit, and property definitions keyed by type key — the same
 row-conversion guide the by-id reads carry, covering whatever types the neighbourhood may

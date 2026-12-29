@@ -23,6 +23,7 @@ response bodies are reproduced here except the shared error envelope.
 | Sign-in, users and deployment health | [Sign-in](server.md#sign-in), [Authorization server](server.md#authorization-server), [User management](server.md#user-management), [Exposure](server.md#exposure), [Probes](server.md#probes), [Metrics](server.md#metrics) |
 | Design an ontology | [Modeling REST](modeling-rest.md) |
 | Work with instance data through a lens | [Runtime REST](runtime-rest.md), [Rulesets](runtime-rest.md#rulesets) |
+| Follow the changes of an ontology's data | [Journal](runtime-rest.md#journal), [its settings](modeling-rest.md#journal-settings) |
 | Keep an application's own data beside an ontology | [App data](runtime-rest.md#app-data) |
 | Chat with an assistant of a lens or the Studio helper | [Assistants REST](assistants-rest.md) |
 | Connect an MCP client | [MCP](mcp.md) |
@@ -38,7 +39,7 @@ response bodies are reproduced here except the shared error envelope.
 | `/api/auth` | Sign-in — the browser session and who is signed in |
 | `/api/users` | User management — principals and their roles; authentication on only |
 | `/api/ontologies/{ontologyKey}/model` | Modeling REST — one ontology's schema and per-lens configuration |
-| `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}` | Runtime REST — one ontology's instance data through one lens, and its [app data](runtime-rest.md#app-data) |
+| `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}` | Runtime REST — one ontology's instance data and [journal](runtime-rest.md#journal) through one lens, and its [app data](runtime-rest.md#app-data) |
 | `/api/ontologies/{ontologyKey}/runtime/rulesets` | Ruleset maintenance — one ontology's rulesets, without a lens |
 | `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}/rulesets/{rulesetKey}` | Ruleset runtime REST — the [mirrored](runtime-rest.md#ruleset-mounts) runtime routes through one lens, under one ruleset's rules |
 | `/mcp/ontologies/{ontologyKey}/model` | Modeling MCP server, bound to one ontology |
@@ -128,7 +129,8 @@ A list response carries `items`, `total`, `limit` and `offset`. `total` is the c
 before paging. String sorting follows the database's default collation.
 
 The [app data](runtime-rest.md#app-data) lists answer in the same form but take `limit` and
-`offset` alone, `limit` without an upper bound, and always sort by code point.
+`offset` alone, `limit` without an upper bound, and always sort by code point. The
+[journal](runtime-rest.md#journal) is paged by its sequence numbers and has a form of its own.
 
 The complete filter operator set:
 
@@ -252,7 +254,8 @@ another principal answers `404 RESOURCE_NOT_FOUND` with `details.code` of
 with `VALIDATION_ERROR` and `details.code` of `TOO_MANY_STEPS`
 ([turns](../capabilities/threads.md#turns)). An [app data](../capabilities/app-data.md#errors)
 record that does not exist answers `404 RESOURCE_NOT_FOUND` with `details.code` of
-`APP_DATA_NOT_FOUND`.
+`APP_DATA_NOT_FOUND`. Reading a [journal](../capabilities/journal.md#errors) that is off
+answers `409 RESOURCE_CONFLICT` with `details.code` of `JOURNAL_OFF`.
 
 **A refused relation rules write carries its violations.** A relation rules change — on
 create, update or import — that the stored relations break answers `409
@@ -365,6 +368,7 @@ Reasonable things to look for that are absent everywhere — REST, MCP and the w
 | Cross-lens read | No route or tool sees two lenses at once |
 | Cross-ontology anything | No route or tool sees two ontologies at once; overviews are a client-side concern |
 | Registry over MCP | Ontology management is REST/UI only; `ensure_ontology` is the sole, self-scoped exception |
+| The journal over MCP | [The journal](../capabilities/journal.md) is for applications and people: REST and web client only |
 | App data over MCP | [App data](../capabilities/app-data.md) is for applications and people: REST and web client only, and no assistant reads it |
 
 Multi-tenancy is absent by design and is discussed in

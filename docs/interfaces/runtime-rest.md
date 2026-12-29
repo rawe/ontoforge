@@ -8,7 +8,7 @@ Find routes for [schema reads](#schema-introspection), [entities](#entities),
 [documents](#documents), [neighbours](#neighbours), [relations](#relations),
 [changesets](#changesets), [search](#search), [OQL](#query),
 [saved queries](#saved-queries), [search profiles](#search-profiles),
-[identity comparison](#entity-identity-comparison), [app data](#app-data)
+[identity comparison](#entity-identity-comparison), [the journal](#journal), [app data](#app-data)
 or [assistant chat and threads](assistants-rest.md#assistant-chat-and-threads).
 
 ## Schema introspection
@@ -252,6 +252,44 @@ Requires a Decision provider, independently of AI and search.
 |---|---|---|
 | POST | `/decisions/compare-entities` | Judge the identity of two supplied partial snapshots of one scoped entity type |
 
+## Journal
+
+The ontology's changes as numbered entries, as the lens shows them. Semantics, how to follow
+it and errors: [capabilities/journal.md](../capabilities/journal.md).
+
+| Method | Path | Purpose | Parameters |
+|---|---|---|---|
+| GET | `/journal` | List the entries: the newest first, or those after a number, ascending | `after` or `before`, `limit`, `objectId` |
+| GET | `/journal/{seq}` | Read one entry with a page of its objects | `limit`, `offset`, `objectId` |
+| GET | `/journal/{seq}/objects/{objectId}` | Read one object of the entry with its values before and after | — |
+
+`limit` is 1–1000, default 100, and counts entries in the list and objects in one entry.
+`after`, `before` and `offset` are whole numbers from 0; `after` and `before` exclude each
+other. The lens and `objectId` apply before `limit`: a list shorter than `limit` has no more
+in that direction.
+
+The list answers `{head, oldest, design: {ontologyId, revision}, entries}`:
+
+```json
+{ "head": 43, "oldest": 1,
+  "design": { "ontologyId": "5d1c…", "revision": 12 },
+  "entries": [
+    { "seq": 42, "at": "2025-06-01T08:14:03.120Z", "note": "Shorten the notice", "objectCount": 1,
+      "objects": [
+        { "kind": "entity", "id": "7f3a…", "type": "topic", "action": "update", "properties": ["description"] } ] },
+    { "seq": 43, "at": "2025-06-01T08:20:11.007Z", "note": "Import", "objectCount": 10000, "objects": null } ] }
+```
+
+An object has `properties` only as an update, and `fromEntityId` and `toEntityId` only as a
+relation. `objects` is null above 100 of them. One entry answers the same fields with
+`limit`, `offset` and always `objects`. One object answers `{seq, at, note, object}`, where
+`object` has `values` in place of `properties`, each `{property, before, after}`, null for no
+value.
+
+With the journal off, all three answer `RESOURCE_CONFLICT` with `details.code` of
+`JOURNAL_OFF`. An entry or object the lens hides answers `RESOURCE_NOT_FOUND`, like one that
+does not exist.
+
 ## App data
 
 What applications keep beside the ontology, the same through every lens. Semantics, name
@@ -307,7 +345,7 @@ an unknown level one on `writeAccess`. An unknown ruleset is not found on read a
 
 `/api/ontologies/{ontologyKey}/runtime/lenses/{lensKey}/rulesets/{rulesetKey}` mirrors the
 [runtime REST](#runtime-rest) routes from schema introspection to search profiles, the path
-read included; the AI, entity identity comparison and [app data](#app-data) routes are not
+read and the [journal](#journal) included; the AI, entity identity comparison and [app data](#app-data) routes are not
 mirrored. Its root,
 `GET` on the prefix itself, answers what `get_ruleset` answers:
 `{key, writeAccess, anchor}`, `anchor` null or `{type, id, name, state, visible, path}`,

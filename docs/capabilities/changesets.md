@@ -166,9 +166,10 @@ checked.
    immediate write would. A delete whose target is already gone counts as done and is listed in the
    answer as already gone. An object that cannot be applied stops the commit.
 5. **Commit validation** over the end state, identities included, then the staged objects are deleted with the
-   changeset, and everything persists at once.
+   changeset, and everything persists at once — with the ontology's [journal](journal.md) on,
+   as one entry that carries the changeset's note.
 
-An identity another write took after the pass is caught when everything persists: the
+An identity another write took after the pass is caught by the last step: the
 commit is refused as a conflict, "An identity was taken meanwhile; nothing was persisted.
 Check and commit again", and the changeset is kept as it was. A check runs that last
 identity test before it rolls back, so it reports such a clash as `duplicate_identity`.
@@ -341,7 +342,8 @@ database connection for its whole run, and every row it touches waits as long.
 - The history of the calls that built a changeset, merging changesets, or a sign that two
   changesets touch the same object.
 - Users, assignment, comments or notifications.
-- A record of a commit, or undo.
+- Undoing a commit, or reading a committed changeset. What a commit changed is in the
+  [journal](journal.md), when it is on.
 - Reviewing through another lens.
 - Staged data in reads.
 

@@ -304,6 +304,39 @@ describe("authorization with authentication on", () => {
     expect((await as("creator", "DELETE", `/api/users/${await idOf("carol")}/assignments/${role.id}`)).status).toBe(204);
   });
 
+  it("the journal: every lens role reads it, the settings are the Ontology Administrator's", async () => {
+    const settings = `${fair}/model/journal-settings`;
+    const [visitors, staff] = [`${visitor}/journal`, `${fair}/runtime/lenses/staff/journal`];
+    await as("carol", "GET", "/api/ontologies");
+    await grant("creator", "carol", { role: "proposer", ontologyKey: "fair", lensKey: "staff" });
+
+    for (const subject of ["alice", "bob", "carol", "admin"]) {
+      expect((await as(subject, "GET", settings)).status, subject).toBe(403);
+      expect((await as(subject, "PUT", settings, { enabled: true })).status, subject).toBe(403);
+    }
+    expect((await as(null, "GET", settings)).status).toBe(401);
+    expect(await as("creator", "GET", settings)).toMatchObject({ status: 200, body: { enabled: false } });
+    expect((await as("creator", "PUT", settings, { enabled: true })).status).toBe(200);
+
+    for (const [subject, base] of [["alice", visitors], ["bob", visitors], ["carol", staff]] as const) {
+      expect(await as(subject, "GET", base), subject).toMatchObject({ status: 200, body: { oldest: 1 } });
+      expect((await as(subject, "GET", `${base}/99`)).status).toBe(404);
+      expect((await as(subject, "GET", `${base}/99/objects/x`)).status).toBe(404);
+    }
+    // Administrators need a lens role, as for the data; a role on one lens is none on the other.
+    for (const subject of ["creator", "admin"]) {
+      for (const path of ["", "/1", "/1/objects/x"]) {
+        expect((await as(subject, "GET", `${visitors}${path}`)).status, subject).toBe(403);
+      }
+    }
+    expect((await as("carol", "GET", visitors)).status).toBe(404);
+    expect((await as(null, "GET", visitors)).status).toBe(401);
+    expect((await as("creator", "PUT", settings, { enabled: false })).status).toBe(200);
+
+    const role = (await access.assignmentsOf(await idOf("carol")))[0]!;
+    expect((await as("creator", "DELETE", `/api/users/${await idOf("carol")}/assignments/${role.id}`)).status).toBe(204);
+  });
+
   it("user management: an Ontology Administrator manages lens roles within its ontologies only", async () => {
     const aliceId = await idOf("alice");
     expect((await as("creator", "POST", `/api/users/${aliceId}/assignments`, { role: "ontology_admin", ontologyKey: "fair" })).status).toBe(403);

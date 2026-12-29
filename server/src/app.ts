@@ -54,6 +54,7 @@ import { changesetRouter } from "./runtime/changesetRouter.js";
 import { decisionRouter } from "./runtime/decisionRouter.js";
 import { MAX_IDENTITY_LENGTH } from "./runtime/identity.js";
 import { runtimeRouter } from "./runtime/router.js";
+import { journalRouter } from "./runtime/journalRouter.js";
 import { rulesetRouter, rulesetRuntimeRouter } from "./runtime/rulesetRouter.js";
 import { serverRouter } from "./server/router.js";
 import { openSharedState, type SharedState } from "./sharedState.js";
@@ -356,6 +357,7 @@ export async function createApp(shared?: SharedState, auth: AuthRuntime | null =
   const runtimePrefix = "/api/ontologies/:ontologyKey/runtime/lenses/:lensKey";
   await app.register(runtimeRouter, { prefix: runtimePrefix });
   await app.register(changesetRouter, { prefix: `${runtimePrefix}/changesets` });
+  await app.register(journalRouter, { prefix: `${runtimePrefix}/journal` });
   // One thread store per server: every assistant conversation lives in it.
   await app.register(aiRouter, { prefix: runtimePrefix, threads: state.threads });
   await app.register(studioHelperRouter, { prefix: "/api/ontologies/:ontologyKey/model", threads: state.threads });
@@ -363,10 +365,10 @@ export async function createApp(shared?: SharedState, auth: AuthRuntime | null =
   await app.register(appDataRouter, { prefix: `${runtimePrefix}/app-data` });
   // Ruleset maintenance names no lens: the first lensless runtime routes.
   await app.register(rulesetRouter, { prefix: "/api/ontologies/:ontologyKey/runtime/rulesets" });
-  // The ruleset REST mirror: the runtime and changeset routers below a ruleset.
+  // The ruleset REST mirror: the runtime, changeset and journal routers below a ruleset.
   await app.register(rulesetRuntimeRouter, { prefix: `${runtimePrefix}/rulesets/:rulesetKey` });
 
-  // Startup step 6: both MCP servers share the process and call the same
+  // Startup step 7: both MCP servers share the process and call the same
   // services as REST.
   mountMcp(app);
 

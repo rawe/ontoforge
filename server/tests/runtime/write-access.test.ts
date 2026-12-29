@@ -156,7 +156,7 @@ describe("the levels and the check", () => {
 });
 
 describe("the tables cannot drift", () => {
-  it("ROUTES are exactly the routes the ruleset mirror registers (51)", async () => {
+  it("ROUTES are exactly the routes the ruleset mirror registers (54)", async () => {
     const prefix = "/api/ontologies/:ontologyKey/runtime/lenses/:lensKey/rulesets/:rulesetKey";
     const app = Fastify();
     app.setValidatorCompiler(validatorCompiler);
@@ -172,7 +172,7 @@ describe("the tables cannot drift", () => {
     await app.ready();
     await app.close();
     expect([...registered].sort()).toEqual(Object.keys(ROUTES).sort());
-    expect(registered.size).toBe(51);
+    expect(registered.size).toBe(54);
   });
 
   it("TOOLS are exactly the tools of a ruleset mount at full (37)", async () => {
@@ -277,6 +277,9 @@ describe("the REST mirror", () => {
     "GET /relations/:relationTypeKey/:relationId": [`/relations/works_for/${ID}`],
     "PATCH /relations/:relationTypeKey/:relationId": [`/relations/works_for/${ID}`, { role: "x" }],
     "DELETE /relations/:relationTypeKey/:relationId": [`/relations/works_for/${ID}`],
+    "GET /journal": ["/journal"],
+    "GET /journal/:seq": ["/journal/1"],
+    "GET /journal/:seq/objects/:objectId": ["/journal/1/objects/x"],
     "POST /changesets": ["/changesets", {}],
     "GET /changesets": ["/changesets"],
     "GET /changesets/:changesetId": [CS],
@@ -322,17 +325,17 @@ describe("the REST mirror", () => {
     return refused;
   }
 
-  it("full answers all 51", async () => {
+  it("full answers all 54", async () => {
     expect(await refusedAt("full")).toEqual([]);
   });
 
-  it("propose refuses the 10 immediate writes and the commit: 40 / 11", async () => {
+  it("propose refuses the 10 immediate writes and the commit: 43 / 11", async () => {
     const refused = await refusedAt("propose");
     expect(refused.map((route) => ROUTES[route])).toEqual([...Array(10).fill("write"), "commit"]);
-    expect(Object.keys(ROUTES).length - refused.length).toBe(40);
+    expect(Object.keys(ROUTES).length - refused.length).toBe(43);
   });
 
-  it("none refuses every write, stage and commit: 31 / 20; the changeset reads still answer", async () => {
+  it("none refuses every write, stage and commit: 34 / 20; the changeset reads still answer", async () => {
     const refused = await refusedAt("none");
     expect(refused).toEqual(Object.keys(ROUTES).filter((route) => ROUTES[route] !== "read"));
     expect(refused).toHaveLength(20);

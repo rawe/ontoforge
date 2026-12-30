@@ -99,6 +99,7 @@ function JournalForm({ ontologyKey, saved }: { ontologyKey: string; saved: Journ
           inputMode="numeric"
           autoComplete="off"
           className="w-40"
+          placeholder="No limit"
           value={retention}
           disabled={save.isPending}
           aria-invalid={problem !== null}

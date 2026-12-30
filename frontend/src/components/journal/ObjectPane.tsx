@@ -108,7 +108,7 @@ const Change = memo(function Change({ before, after }: Pick<JournalValue, 'befor
 
 function Side({ value }: { value: JsonValue }) {
   if (value === null) return <span className="text-muted-foreground italic">no value</span>
-  if (!isLong(value)) return <span className="min-w-0 break-words">{valueText(value)}</span>
+  if (!isLong(value)) return <span className="min-w-0 break-words whitespace-pre-wrap">{valueText(value)}</span>
   return (
     <div tabIndex={0} className={`${LONG_BOX} text-xs leading-relaxed break-words whitespace-pre-wrap`}>
       {value}

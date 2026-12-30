@@ -140,6 +140,18 @@ describe("an answer", () => {
     });
   });
 
+  it("takes no value for a property key that every JavaScript object has", async () => {
+    const values = async (before: object, after: object) => {
+      holder.store.journalStore.object.mockResolvedValue({
+        design: TEST_DESIGN,
+        object: { ...entry, ...update, before, after },
+      });
+      return (await get("/42/objects/p")).json().object.values;
+    };
+    expect(await values({}, { constructor: "x" })).toEqual([{ property: "constructor", before: null, after: "x" }]);
+    expect(await values({ constructor: "x" }, {})).toEqual([{ property: "constructor", before: "x", after: null }]);
+  });
+
   it("is 409 JOURNAL_OFF at every level while the journal is off, even for a number never given", async () => {
     for (const path of ["", "?after=99", "/1", "/1/objects/p"]) {
       const response = await get(path);

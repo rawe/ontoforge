@@ -252,6 +252,10 @@ export async function readEntry(
   return { ...listedEntry(entry), limit, offset, objects: entry.objects!.map(listedObject) };
 }
 
+/** Own values only: a property may be called what every object inherits. */
+const valueOf = (values: Record<string, unknown> | null, property: string): unknown =>
+  values !== null && Object.hasOwn(values, property) ? values[property] : null;
+
 export async function readObject(
   lensKey: string,
   seq: number,
@@ -268,8 +272,8 @@ export async function readObject(
       ...objectAnswer(object),
       values: properties.map((property) => ({
         property,
-        before: before?.[property] ?? null,
-        after: after?.[property] ?? null,
+        before: valueOf(before, property),
+        after: valueOf(after, property),
       })),
     },
   };

@@ -117,7 +117,9 @@ something changed there that this lens does not show. An application that needs 
 uses an unscoped lens.
 
 The filter is the lens and the schema as they are now, not as they were when the entry was
-written. A deleted type is like a hidden one.
+written. A deleted type is like a hidden one. Types and properties are matched by key: when a
+new type gets the key of a deleted one, a lens that shows the new type shows the kept entries
+of the old one too.
 
 Two things are visible through every lens: that a number was given, and the `note` of an
 entry that has a visible object. A note is free text and is not filtered.

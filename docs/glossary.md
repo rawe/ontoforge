@@ -5,7 +5,7 @@ Terms are used in exactly this sense throughout the documentation and the API.
 ### Schema and design
 
 **Ontology** — the independent, isolated unit: one domain's schema, its lenses, saved
-queries, assistants, all instance data and its app data. A server holds many; nothing spans two.
+queries, assistants, all instance data, its app data and its journal. A server holds many; nothing spans two.
 Addressed by an immutable key, unique server-wide, with a mutable display name.
 
 **Registry** — the server's flat, listable set of ontologies, addressed by key. The
@@ -100,6 +100,19 @@ begin with an underscore, so the two namespaces cannot collide.
 
 **Chunk** — an internal fragment of a document property, so that search can match and
 return a passage rather than a whole document. Not addressable directly.
+
+### Journal
+
+**Journal** — the numbered list of an ontology's entries, off until it is switched on. Not
+the journaling of databases and file systems. See [capabilities/journal.md](capabilities/journal.md).
+
+**Entry** — what one transaction changed in instance data: the entities and relations it
+created, updated or deleted, with their values before and after.
+
+**Journal sequence number** — the number of an entry in the journal of its ontology, the field
+`seq`. Counted from 1 without gaps in the order the transactions were saved.
+
+**Retention** — how many days a journal entry is kept at least.
 
 ### App data
 
@@ -402,5 +415,5 @@ database of its own beside the ontology database, used only with authentication 
 **Transfer format** — the versioned JSON representation of one ontology's design, used
 for export and import. Carries schema, lenses, assistants, saved queries, search profiles,
 runtime skills, the keyword language set, custom search indices and managed-index
-switches only — no instance data, no app data and no ontology identity. See
+switches only — no instance data, no app data, no journal and no ontology identity. See
 [capabilities/transfer.md](capabilities/transfer.md).

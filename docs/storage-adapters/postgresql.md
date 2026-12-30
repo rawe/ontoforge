@@ -35,7 +35,7 @@ runs each missing upgrade step inside every `ont_*` namespace — then the step'
 server-wide statements, if it has any, once in `public` — and records the new version
 last. The upgrade is logged, and the server never backs up storage itself. The steps and
 both version constants live in the storage-version module beside the DDL; the current
-storage version is 17. Before that
+storage version is 18. Before that
 transaction the adapter logs the pgvector version — the installed one, or the one the
 extension would install — and warns when it predates 0.7, which has no
 `halfvec`: the search entry table cannot then be created, so an upgrade of an existing
@@ -43,7 +43,7 @@ namespace and every ontology creation fail.
 
 **Registry create** is one transaction:
 the registry row first — so a concurrent same-key create dies on the named constraint as
-a conflict — then the fresh namespace, the twenty-four tables below with the search
+a conflict — then the fresh namespace, the twenty-seven tables below with the search
 settings row and the design revision row and, when an embedding width is given, the fixed
 saved-query vector index inside it. **Registry delete** is one
 transaction: the registry row out, the namespace dropped in one cascade. A bound store applies its
@@ -134,10 +134,10 @@ type deliberately orphans its instances, matching the documented deletion behavi
 The identity's uniqueness is the constraint `entity_identity_unique`,
 `UNIQUE (type_key, identity)`, `DEFERRABLE INITIALLY IMMEDIATE`; nulls never collide, so
 types without an identity are unaffected. A design change that writes identities, and the
-commit of a changeset, set it `DEFERRED` for their transaction; a check sets it `IMMEDIATE`
-before it rolls back. Its violation, `23505` on that constraint, translates to the identity
+commit of a changeset, set it `DEFERRED` for their transaction; a commit sets it `IMMEDIATE`
+before its journal entry, a check before it rolls back. Its violation, `23505` on that constraint, translates to the identity
 conflict, the type key and identity read from the violation's detail. A violation the
-deferred check finds at `COMMIT` fails the commit as a conflict.
+deferred check finds fails the commit as a conflict.
 
 Four B-tree indexes back the hot paths: entity rows by type key; relation rows by type
 key, by source entity and by target entity. Filters, sorts and text search evaluate jsonb expressions that cast a property to
@@ -198,6 +198,49 @@ passed as `text[]`.
 
 Reads take no advisory lock. A list reads its total and its page in one `REPEATABLE READ`
 transaction, so both show one state.
+
+## How the journal is stored
+
+Three tables per namespace, a trigger function and six triggers.
+
+| Table | One row per | Columns |
+|---|---|---|
+| `journal` | ontology, enforced by its key | `enabled`; `head`, the last number given; `retention_days`, null for none |
+| `journal_entry` | entry | `seq`, the primary key; `entry_id`, a unique `uuid` that never leaves the adapter; `at`; `note` |
+| `journal_object` | object of an entry | `entry_id` and `object_id`, the primary key; `kind`, `type_key`, `action`; `from_id` and `to_id`; `properties`, an update's changed keys, sorted; `before` and `after`, `jsonb` objects from property key to value |
+
+`object_id`, `from_id` and `to_id` have an index each, for the history of an element. They
+carry no foreign key, since the object may be gone. `before` is null for a create, `after` for
+a delete; an update has only the changed keys in both. The lists select neither: what the lens
+shows follows from `type_key` and `properties`.
+
+**Capturing.** `journal_capture()` runs after each `INSERT`, `UPDATE` and `DELETE` statement on
+`entity` and on `relation`, over the statement's transition tables. It therefore sees the
+relations a foreign key deletes with their entity. It compares `props` alone, without keys
+that start with an underscore, and merges with what the transaction captured before.
+
+- The entry's `entry_id` is chosen when the transaction starts and held in the transaction's
+  setting `ontoforge.journal_entry`; the number is not known until the end. A write in a
+  transaction without that setting fails on the null `entry_id`, so a server that knows no
+  journal cannot write past one that is on.
+- `journal_object.entry_id` references `journal_entry`, `DEFERRABLE INITIALLY DEFERRED`: a
+  transaction that captured something and wrote no entry fails at `COMMIT`.
+- The triggers exist in every ontology, disabled while its journal is off, so the layout is the
+  same everywhere. A disabled trigger costs nothing.
+
+**The number.** Finish updates the `journal` row, `head = head + 1`, and inserts the entry with
+`clock_timestamp()`. The row lock lasts until `COMMIT`. A lock not granted in time, `55P03`,
+translates to the conflict error.
+
+**Switching** takes the design lock exclusively, then enables or disables the triggers by
+`ALTER TABLE … TRIGGER USER`, sets `head` to 0 and truncates the two other tables. A
+`TRUNCATE` empties a table even for an older snapshot, so a read first takes
+`LOCK TABLE … IN ACCESS SHARE MODE` on the three tables and only then its snapshot, in a
+`REPEATABLE READ` transaction.
+
+**Expired entries** are deleted under `pg_try_advisory_xact_lock` on a key hashed for this
+purpose from the namespace, among the first rows by `seq` up to the first that has not
+expired; their objects go by the foreign key's delete cascade.
 
 ## How changesets are stored
 

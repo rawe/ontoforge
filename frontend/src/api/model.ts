@@ -22,6 +22,7 @@ import type {
   EntityType,
   EntityTypeInput,
   EntityTypeUpdate,
+  JournalSettings,
   JsonValue,
   Lens,
   LensInput,
@@ -407,6 +408,13 @@ export const getSearchSettings = (ontologyKey: string) =>
 /** A language change rebuilds keyword entries; a switch turns a managed index on/off. */
 export const updateSearchSettings = (ontologyKey: string, body: Partial<SearchSettings>) =>
   request<SearchSettings>(`${base(ontologyKey)}/search-settings`, { method: 'PUT', body })
+
+export const getJournalSettings = (ontologyKey: string) =>
+  request<JournalSettings>(`${base(ontologyKey)}/journal-settings`)
+
+/** An absent field stays as it is. Switching the journal off deletes every entry for good. */
+export const updateJournalSettings = (ontologyKey: string, body: Partial<JournalSettings>) =>
+  request<JournalSettings>(`${base(ontologyKey)}/journal-settings`, { method: 'PUT', body })
 
 /** Managed + custom indices, in key order; disabled managed ones included. */
 export const listSearchIndices = (ontologyKey: string) =>

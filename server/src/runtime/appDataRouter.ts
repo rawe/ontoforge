@@ -5,30 +5,15 @@ import { z } from "zod";
 
 import { getRuntimeStore } from "../core/ports.js";
 import * as appData from "./appData.js";
+import { accessRefusals, invalidRequest, LENS_NOT_FOUND, refusal } from "./refusals.js";
 
 const Lens = z.object({ ontologyKey: z.string(), lensKey: z.string() });
 const Collection = Lens.extend({ collection: appData.CollectionName });
 const AppDataRecord = Collection.extend({ key: appData.RecordKey });
 
-const refusal = (description: string) =>
-  z
-    .object({
-      error: z.object({
-        code: z.string(),
-        message: z.string(),
-        details: z.record(z.string(), z.unknown()).optional(),
-      }),
-    })
-    .describe(description);
-
-const NOT_FOUND = "RESOURCE_NOT_FOUND: no such ontology or lens, or not visible to the caller";
-const NO_RECORD = `${NOT_FOUND}; with details.code APP_DATA_NOT_FOUND: no such record`;
-const invalid = { 422: refusal("VALIDATION_ERROR: details.errors lists each problem as {path, message}") };
-const access = {
-  401: refusal("UNAUTHENTICATED: authentication is on and the caller is not signed in"),
-  403: refusal("FORBIDDEN: the caller's role on the lens does not allow it"),
-};
-const reading = { ...access, 404: refusal(NOT_FOUND), ...invalid };
+const NO_RECORD = `${LENS_NOT_FOUND}; with details.code APP_DATA_NOT_FOUND: no such record`;
+const access = accessRefusals("the caller's role on the lens does not allow it");
+const reading = { ...access, 404: refusal(LENS_NOT_FOUND), ...invalidRequest };
 const writing = {
   ...reading,
   409: refusal("RESOURCE_CONFLICT: another app data write in the ontology took longer than 5 seconds; may be repeated"),

@@ -16,6 +16,7 @@ import type {
 import { deriveManagedIndices, type SearchIndexSchema } from "../../src/core/searchIndex.js";
 import { recordedDocument, valueBytes } from "../../src/runtime/changesets.js";
 import { createMockAppDataStore, type MockAppDataStore } from "../mockAppDataStore.js";
+import { createMockJournalStore, type MockJournalStore } from "../mockJournalStore.js";
 import { createMockRulesetStore, type MockRulesetStore } from "../mockRulesetStore.js";
 import { createMockChangesetStore, type MockChangesetStore } from "../mockChangesetStore.js";
 import { createMockNavigatorStore, type MockNavigatorStore } from "../mockNavigatorStore.js";
@@ -199,9 +200,9 @@ export function makeRelation(
 
 /** Every port method as a mock — completeness is compiler-enforced. The
  * one non-method member, the store's ontology binding, stays a value; the
- * search-index, navigator, ruleset, changeset and app data stores it hands
- * out are mocks too (`indices`, `navigatorStore`, `rulesetStore`,
- * `changesetStore`, `appDataStore`).
+ * search-index, navigator, ruleset, changeset, app data and journal stores
+ * it hands out are mocks too (`indices`, `navigatorStore`, `rulesetStore`,
+ * `changesetStore`, `appDataStore`, `journalStore`).
  * Every design read answers `TEST_DESIGN`; `transaction` hands its work the
  * mock itself. */
 export type MockRuntimeStore = {
@@ -213,6 +214,7 @@ export type MockRuntimeStore = {
   rulesetStore: MockRulesetStore;
   changesetStore: MockChangesetStore;
   appDataStore: MockAppDataStore;
+  journalStore: MockJournalStore;
 };
 
 /** A mock store whose reads default to "nothing stored". */
@@ -222,6 +224,7 @@ export function createMockRuntimeStore(ontologyKey = "test_ont"): MockRuntimeSto
   const rulesetStore = createMockRulesetStore();
   const changesetStore = createMockChangesetStore();
   const appDataStore = createMockAppDataStore();
+  const journalStore = createMockJournalStore();
   const store: MockRuntimeStore = {
     ontologyKey,
     indices,
@@ -229,11 +232,13 @@ export function createMockRuntimeStore(ontologyKey = "test_ont"): MockRuntimeSto
     rulesetStore,
     changesetStore,
     appDataStore,
+    journalStore,
     searchIndices: vi.fn(() => indices),
     navigators: vi.fn(() => navigatorStore),
     rulesets: vi.fn(() => rulesetStore),
     changesets: vi.fn(() => changesetStore),
     appData: vi.fn(() => appDataStore),
+    journal: vi.fn(() => journalStore),
     designRevision: vi.fn(async () => TEST_DESIGN),
     transaction: vi.fn(async (_design: unknown, work: (bound: RuntimeStore) => Promise<unknown>) => work(store)),
     supportsKeywordRanking: vi.fn(() => false),

@@ -2785,7 +2785,7 @@ async function identityViolations(loaded: LoadedSchema, applied: Applied, bound:
 }
 
 /** A check's last step before it rolls back: the deferred identity check
- * run now, where the commit's COMMIT would run it; a duplicate is
+ * run now, as at the end of a commit; a duplicate is
  * `duplicate_identity` on the staged objects that gave the identity. */
 async function identityCheckNow(loaded: LoadedSchema, applied: Applied, bound: RuntimeStore): Promise<Violation[]> {
   try {
@@ -2917,7 +2917,7 @@ async function commitRun(
       if (drift.length > 0) throw new CommitRejected(drift);
       const anchor =
         record.rulesetKey === null ? null : await anchorBefore(loaded, record.rulesetKey, pass, bound);
-      // 2: the phases, the identity check deferred to COMMIT, so a swap
+      // 2: the phases, the identity check deferred to the end, so a swap
       // may hold an identity twice for a moment; 3: commit validation.
       await bound.setIdentityCheck("deferred");
       const applied = await applyObjects(loaded, search, pass.objects, bound);
@@ -2935,14 +2935,19 @@ async function commitRun(
         if (taken.length > 0) throw new CommitRejected(taken);
         throw new CheckPassed(answer);
       }
-      // 4: the staged objects go with the changeset; COMMIT on return.
+      // 4: the staged objects go with the changeset, and the identity
+      // check runs now: everything that may wait for another writer comes
+      // before the journal entry, where the writers of the ontology wait
+      // for each other. COMMIT on return.
       await bound.changesets().deleteCommitted(record.id);
+      await bound.setIdentityCheck("immediate");
+      await bound.journal().finish(locked.note);
       return answer;
     });
     return { version: record.version, answer };
   } catch (error) {
     if (error instanceof CheckPassed) return { version: record.version, answer: error.answer };
-    // The deferred identity check failed at COMMIT: the changeset stays as it was.
+    // The deferred identity check failed: the changeset stays as it was.
     if (error instanceof IdentityTakenError) throw new ConflictError(IDENTITY_TAKEN_MEANWHILE);
     if (!(error instanceof CommitRejected)) throw error;
     if (check) {

@@ -77,6 +77,10 @@ as which entity corresponds to which one on another server. No schema describes 
 filters it, and search, queries and AI clients never see it
 ([capabilities/app-data.md](capabilities/app-data.md)).
 
+The **journal**, once switched on, records every change to the instance data as numbered
+entries, so that an application can ask what changed since it last looked. It is read through
+a lens, like the data ([capabilities/journal.md](capabilities/journal.md)).
+
 ## Modeling and runtime
 
 The split is about *what you are addressing*, not about deployment. Both are always

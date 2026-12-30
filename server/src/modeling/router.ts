@@ -19,6 +19,8 @@ import { z } from "zod";
 import { isOntologyAdmin, lensFilter } from "../access/authorize.js";
 import { accessOf, actorOf } from "../auth/plugin.js";
 import { getModelingStore, getOntologyRegistry, getRuntimeStore } from "../core/ports.js";
+import * as journal from "../runtime/journal.js";
+import { accessRefusals, invalidRequest, refusal } from "../runtime/refusals.js";
 import { navigatorModelingRouter } from "./navigatorRouter.js";
 import { retrieverModelingRouter } from "./retrieverRouter.js";
 import {
@@ -61,6 +63,11 @@ import * as service from "./service.js";
 // Every params schema carries `ontologyKey` — the mount prefix's own
 // parameter, which every handler needs to bind its store.
 const OntologyParams = z.object({ ontologyKey: z.string() });
+
+const settingsRefusals = {
+  ...accessRefusals("the caller is not an Ontology Administrator of the ontology"),
+  404: refusal("RESOURCE_NOT_FOUND: no such ontology, or not visible to the caller"),
+};
 const LensIdParams = OntologyParams.extend({ lensId: z.string() });
 const LensTypeParams = OntologyParams.extend({ lensId: z.string(), typeId: z.string() });
 const EntityTypeIdParams = OntologyParams.extend({ entityTypeId: z.string() });
@@ -511,6 +518,46 @@ export const modelingRouter: FastifyPluginAsyncZod = async (app) => {
         request.body,
         await getModelingStore(request.params.ontologyKey),
       ),
+  );
+
+  // --- Journal settings ---
+  // The journal itself is read through a lens (`runtime/journalRouter.ts`).
+
+  app.get(
+    "/journal-settings",
+    {
+      schema: {
+        tags: ["journal"],
+        summary: "Read the journal settings",
+        params: OntologyParams,
+        response: { 200: journal.JournalSettingsResponse.describe("The settings in force"), ...settingsRefusals },
+      },
+    },
+    async (request) => journal.readSettings(await getModelingStore(request.params.ontologyKey)),
+  );
+
+  app.put(
+    "/journal-settings",
+    {
+      schema: {
+        tags: ["journal"],
+        summary: "Change the journal settings",
+        description:
+          "Switching the journal off (enabled: false) deletes every entry of the ontology at once and for good, and the " +
+          "journal sequence numbers start again at 1 the next time it is switched on. There is no confirmation and no " +
+          "undo. An absent field stays as it is; a value already in force changes nothing. The design revision stays.",
+        params: OntologyParams,
+        body: journal.JournalSettingsUpdate,
+        response: {
+          200: journal.JournalSettingsResponse.describe("The settings now in force"),
+          400: refusal("INVALID_JSON: the body is not valid JSON"),
+          ...settingsRefusals,
+          409: refusal("RESOURCE_CONFLICT: writes of the ontology took longer than 5 seconds; may be repeated"),
+          ...invalidRequest,
+        },
+      },
+    },
+    async (request) => journal.updateSettings(request.body, await getModelingStore(request.params.ontologyKey)),
   );
 
   // --- Search indices ---

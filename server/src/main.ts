@@ -23,6 +23,7 @@ import {
 } from "./core/embedding.js";
 import { closeStores, ensureSemanticIndexes, initStores } from "./core/ports.js";
 import { startSearchWorker, stopSearchWorker } from "./runtime/indexing/worker.js";
+import { startJournalRetention, stopJournalRetention } from "./runtime/journalRetention.js";
 import { openSharedState } from "./sharedState.js";
 
 /**
@@ -40,7 +41,8 @@ import { openSharedState } from "./sharedState.js";
  *    (`docs/capabilities/search.md#vector-index-width-drift`); rebuild is where repair happens.
  * 5. Start the search worker — it reconciles every ontology's index
  *    generations, then builds entries from the queue in the background.
- * 6. Start both MCP servers (mounted inside `createApp`).
+ * 6. Start deleting expired journal entries, now and every hour.
+ * 7. Start both MCP servers (mounted inside `createApp`).
  *
  * The app closes the shared state and the access store when it closes; a
  * failed boot closes them here.
@@ -73,7 +75,8 @@ export async function startServer(): Promise<FastifyInstance> {
       await ensureSemanticIndexes(embeddingProvider.dimensions);
     }
     await startSearchWorker();
-    // Step 6: the MCP mounts are part of createApp.
+    startJournalRetention();
+    // Step 7: the MCP mounts are part of createApp.
     return await createApp(shared, runtime);
   } catch (error) {
     await access?.close();
@@ -103,12 +106,13 @@ export interface ShutdownOptions {
  * 1. Draining: `/readyz` answers 503 and every response closes its
  *    connection.
  * 2. No new connections; idle ones close. Running requests and chat streams
- *    go on. The search worker stops alongside.
+ *    go on. The search worker and the journal's retention stop alongside.
  * 3. Wait until no work runs, at most `drainMs`. Then cut every connection:
  *    a cut chat stream aborts its turn, which is rolled back and released
  *    (`assistants/session.ts`); wait for that at most `UNWIND_MS`.
- * 4. Close the app — its shared state with it — the worker, the providers
- *    and the stores, in that order: none closes while work could use it.
+ * 4. Close the app — its shared state with it — the worker, the retention,
+ *    the providers and the stores, in that order: none closes while work
+ *    could use it.
  */
 export function shutdownServer(app: FastifyInstance, options: ShutdownOptions = {}): Promise<void> {
   let shutdown = shutdowns.get(app);
@@ -131,6 +135,7 @@ async function drainAndClose(
   const worker = stopSearchWorker().catch((error: unknown) => {
     console.error("Stopping the search worker failed:", error);
   });
+  const retention = stopJournalRetention();
   if (!(await lifecycle.settled(drainMs))) {
     onStage("unwind");
     server.closeAllConnections();
@@ -142,6 +147,8 @@ async function drainAndClose(
   await app.close();
   onStage("search worker");
   await worker;
+  onStage("journal retention");
+  await retention;
   onStage("providers");
   closeEmbeddingProvider();
   closeAiModel();

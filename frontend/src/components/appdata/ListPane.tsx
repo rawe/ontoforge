@@ -5,13 +5,15 @@ import type { ListResponse } from '@/api/types'
 import { LoadError } from '@/components/appdata/LoadError'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { APP_DATA_PAGE_SIZE, pagePosition } from '@/lib/appData'
+import { pagePosition } from '@/lib/appData'
 import { cn } from '@/lib/utils'
 
 interface ListPaneProps<T> {
   title: string
   /** Between the title and the list. */
   toolbar?: ReactNode
+  /** Said of a page without items. */
+  emptyText?: string
   /** The shown page; undefined while loading. */
   page: ListResponse<T> | undefined
   /** Why there is no page; a page that merely could not be refreshed stays. */
@@ -21,8 +23,8 @@ interface ListPaneProps<T> {
   children: (item: T) => ReactNode
 }
 
-/** One of the page's two lists: title, scrolling rows, and the pager below them. */
-export function ListPane<T>({ title, toolbar, page, error, onRetry, onOffsetChange, children }: ListPaneProps<T>) {
+/** One of a page's lists: title, scrolling rows, and the pager below them. */
+export function ListPane<T>({ title, toolbar, emptyText = 'No records', page, error, onRetry, onOffsetChange, children }: ListPaneProps<T>) {
   return (
     <section aria-label={title} className="flex min-h-0 min-w-0 flex-col border-r">
       <h2 title={title} className="flex h-10 shrink-0 items-center border-b px-3 text-[13px] font-medium">
@@ -40,7 +42,7 @@ export function ListPane<T>({ title, toolbar, page, error, onRetry, onOffsetChan
             <Skeleton className="h-4 w-3/5" />
           </div>
         ) : page.total === 0 ? (
-          <p className="px-1.5 py-1 text-[13px] text-muted-foreground">No records</p>
+          <p className="px-1.5 py-1 text-[13px] text-muted-foreground">{emptyText}</p>
         ) : (
           <ul>{page.items.map(children)}</ul>
         )}
@@ -54,7 +56,7 @@ export function ListPane<T>({ title, toolbar, page, error, onRetry, onOffsetChan
             variant="ghost"
             size="icon-xs"
             disabled={page.offset === 0}
-            onClick={() => onOffsetChange(Math.max(0, page.offset - APP_DATA_PAGE_SIZE))}
+            onClick={() => onOffsetChange(Math.max(0, page.offset - page.limit))}
             aria-label={`Previous page of ${title}`}
           >
             <ChevronLeft className="size-3.5" />
@@ -62,8 +64,8 @@ export function ListPane<T>({ title, toolbar, page, error, onRetry, onOffsetChan
           <Button
             variant="ghost"
             size="icon-xs"
-            disabled={page.offset + APP_DATA_PAGE_SIZE >= page.total}
-            onClick={() => onOffsetChange(page.offset + APP_DATA_PAGE_SIZE)}
+            disabled={page.offset + page.limit >= page.total}
+            onClick={() => onOffsetChange(page.offset + page.limit)}
             aria-label={`Next page of ${title}`}
           >
             <ChevronRight className="size-3.5" />
@@ -75,6 +77,37 @@ export function ListPane<T>({ title, toolbar, page, error, onRetry, onOffsetChan
 }
 
 /** A row of a list: a link, so that every selection has an address. */
+export function ListLink({
+  search,
+  selected,
+  className,
+  children,
+}: {
+  search: string
+  selected: boolean
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <li>
+      <Link
+        to={{ search }}
+        aria-current={selected ? 'true' : undefined}
+        className={cn(
+          'block rounded-md px-1.5 py-1',
+          'transition-colors duration-100 hover:bg-muted/60',
+          'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60',
+          selected && 'bg-muted',
+          className,
+        )}
+      >
+        {children}
+      </Link>
+    </li>
+  )
+}
+
+/** A row that is a name, with an optional preview below. */
 export function ListRow({
   search,
   selected,
@@ -87,24 +120,13 @@ export function ListRow({
   preview?: string
 }) {
   return (
-    <li>
-      <Link
-        to={{ search }}
-        aria-current={selected ? 'true' : undefined}
-        className={cn(
-          'block rounded-md px-1.5 py-1 font-mono text-[12px] leading-4',
-          'transition-colors duration-100 hover:bg-muted/60',
-          'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60',
-          selected && 'bg-muted',
-        )}
-      >
-        <span title={name} className="block truncate">
-          {name}
-        </span>
-        {preview !== undefined && (
-          <span className="block truncate text-[11px] text-muted-foreground">{preview}</span>
-        )}
-      </Link>
-    </li>
+    <ListLink search={search} selected={selected} className="font-mono text-[12px] leading-4">
+      <span title={name} className="block truncate">
+        {name}
+      </span>
+      {preview !== undefined && (
+        <span className="block truncate text-[11px] text-muted-foreground">{preview}</span>
+      )}
+    </ListLink>
   )
 }

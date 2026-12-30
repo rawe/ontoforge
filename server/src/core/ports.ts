@@ -230,6 +230,10 @@ export interface ModelingStore {
   /** The navigator store of the same ontology. */
   navigators(): NavigatorStore;
 
+  /** The journal store of the same ontology, never on the transaction of a
+   * design change: its settings are no part of the design. */
+  journal(): JournalStore;
+
   /** Run `work` as one design change: one transaction that holds the
    * ontology's design exclusively — data writes and other design changes
    * wait — and advances its revision; COMMIT when `work` returns,
@@ -678,6 +682,9 @@ export interface RuntimeStore {
 
   /** The app data store of the same ontology. */
   appData(): AppDataStore;
+
+  /** The journal store of the same ontology. */
+  journal(): JournalStore;
 
   // ------------------------------------------------------------------
   // Transactions
@@ -1411,6 +1418,130 @@ export interface AppDataStore {
   /** Run every operation or none; a `delete` of a missing record is no
    * error. The caller names each record at most once. */
   batch(operations: AppDataOperation[]): Promise<void>;
+}
+
+/** The journal settings of an ontology. */
+export interface JournalSettings {
+  enabled: boolean;
+  /** How many days an entry is kept at least; null keeps every entry. */
+  retentionDays: number | null;
+}
+
+/** What a reader may see of the journal: the property keys per visible
+ * type, of entities and of relations. An object of another type is not
+ * there for the reader, nor is an update of other properties only. */
+export interface JournalScope {
+  entity: Record<string, string[]>;
+  relation: Record<string, string[]>;
+}
+
+/** One entity or relation as an entry names it. */
+export interface JournalObjectRecord {
+  id: string;
+  kind: StagedKind;
+  /** The type's key when the object changed. */
+  typeKey: string;
+  action: StagedAction;
+  /** A relation's ends; null for an entity. */
+  fromId: string | null;
+  toId: string | null;
+  /** An update's changed properties in scope, sorted; null otherwise. */
+  properties: string[] | null;
+}
+
+export interface JournalEntryRecord {
+  /** The journal sequence number. */
+  seq: number;
+  at: Date;
+  note: string | null;
+}
+
+/** An entry with its objects in scope: how many, and those asked for. */
+export interface JournalEntryObjects extends JournalEntryRecord {
+  objectCount: number;
+  objects: JournalObjectRecord[] | null;
+}
+
+/** What the journal reads of one ontology say about its state, all from one snapshot. */
+export interface JournalState {
+  /** The highest sequence number given; 0 before the first entry. */
+  head: number;
+  /** The lowest one kept; `head + 1` when there is none. */
+  oldest: number;
+  design: DesignRevision;
+}
+
+/** Which entries `JournalStore.entries` answers: above `after`, ascending;
+ * otherwise descending, below `before` when given. */
+export interface JournalEntriesQuery {
+  after?: number;
+  before?: number;
+  limit: number;
+  /** Only objects that are this one, or a relation with it at an end. */
+  objectId: string | null;
+  /** An entry with more objects than this answers null for them. */
+  maxObjects: number;
+}
+
+/**
+ * The journal of an ontology: a numbered list of what each transaction
+ * changed in its instance data (`docs/storage-adapters/contract.md#the-journal-store`).
+ *
+ * While it is on, the adapter captures every created, changed and deleted
+ * entity and relation of a `RuntimeStore.transaction` — relations that go
+ * with their entity included — and `finish` turns them into one entry. A
+ * transaction that captured changes and ends without it fails.
+ *
+ * Reads answer null while the journal is off. Each answers from one
+ * snapshot, applies the scope and the object filter before any limit or
+ * count, and names the design revision of the snapshot, which the caller
+ * compares with the one its scope came from.
+ */
+export interface JournalStore {
+  settings(): Promise<JournalSettings>;
+
+  /** Change what is given and answer the settings in force. Switching
+   * holds the design exclusively, so no write runs meanwhile; a wait past
+   * 5 seconds is a `ConflictError`. Switching off deletes every entry and
+   * sets the sequence number back to 0. The design revision stays. */
+  changeSettings(change: Partial<JournalSettings>): Promise<JournalSettings>;
+
+  /** Write the transaction's entry under the next sequence number; nothing
+   * when it captured no change. Only on a bound store, as its last step:
+   * writers of the ontology wait here for each other until COMMIT. */
+  finish(note: string | null): Promise<void>;
+
+  entries(
+    query: JournalEntriesQuery,
+    scope: JournalScope,
+  ): Promise<(JournalState & { entries: JournalEntryObjects[] }) | null>;
+
+  /** One entry and a page of its objects, entities first, then relations,
+   * each by id. `entry` is null when there is none with an object in
+   * scope; `objectId` narrows the objects, not whether the entry is there. */
+  entry(
+    seq: number,
+    page: { limit: number; offset: number; objectId: string | null },
+    scope: JournalScope,
+  ): Promise<{ design: DesignRevision; entry: JournalEntryObjects | null } | null>;
+
+  /** One object of an entry with its values in scope as JSON: before the
+   * transaction (null when it created the object) and after it (null when
+   * it deleted it); an update's changed ones only. */
+  object(
+    seq: number,
+    objectId: string,
+    scope: JournalScope,
+  ): Promise<{
+    design: DesignRevision;
+    object: (JournalEntryRecord & JournalObjectRecord & { before: Row | null; after: Row | null }) | null;
+  } | null>;
+
+  /** Delete up to `limit` entries older than the retention, from the
+   * oldest on and never past one that is not, by the storage's clock, and
+   * answer how many; 0 when there is no retention or another caller is at
+   * it. */
+  deleteExpired(limit: number): Promise<number>;
 }
 
 /** One changeset: what a commit of one lens will apply, bound to the lens

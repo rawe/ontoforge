@@ -158,6 +158,9 @@ Workbench addresses live under `/o/{ontologyKey}/w/{lensKey}`, Studio addresses 
 | `/o/{ontologyKey}/w/{lensKey}/rulesets` | The [Rulesets](workbench.md#rulesets) page |
 | `/o/{ontologyKey}/w/{lensKey}/changesets` | The [Changesets](workbench.md#changesets) list |
 | `/o/{ontologyKey}/w/{lensKey}/changesets/{changesetId}` | One changeset's review |
+| `/o/{ontologyKey}/w/{lensKey}/journal` | The [Journal](workbench.md#journal) page |
+| `/o/{ontologyKey}/w/{lensKey}/journal?entry={seq}` · `?entry={seq}&object={id}` | The page with that entry open, and with that object's values |
+| `/o/{ontologyKey}/w/{lensKey}/journal?objectId={id}&type={typeKey}` | The history of that entity, also of a deleted one; combines with the two above. The type names the entity in the page's heading line; without it the short id stands there |
 | `/o/{ontologyKey}/w/{lensKey}/app-data` | The [App data](workbench.md#app-data) page |
 | `/o/{ontologyKey}/w/{lensKey}/app-data?collection={collection}` · `?collection={collection}&key={key}` | The page with that collection selected, and with that record open; both values URL-encoded |
 | `/o/{ontologyKey}/studio` · `/o/{ontologyKey}/studio/schema` | Redirects to the schema graph |
@@ -178,6 +181,7 @@ Workbench addresses live under `/o/{ontologyKey}/w/{lensKey}`, Studio addresses 
 | `/o/{ontologyKey}/studio/search/new?entityType={typeKey}` | The same, with the entity type pre-selected |
 | `/o/{ontologyKey}/studio/search/{indexKey}` | An index: the designer for a custom index, the read-only view for a managed one |
 | `/o/{ontologyKey}/studio/transfer` | Export, import, rebuild search data |
+| `/o/{ontologyKey}/studio/settings` | The ontology's [settings](studio.md#settings) |
 | `/o/{ontologyKey}/studio/access` | Who holds which role in the ontology ([Signing in](README.md#signing-in)) |
 | `/admin/users` | The Users page ([Signing in](README.md#signing-in)) |
 

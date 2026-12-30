@@ -2,7 +2,7 @@
 
 Find the [home](#home), [type table](#type-table), [entity detail](#entity-detail),
 [Explorer](#explore), [query](#query), [advanced search](#advanced-search),
-[rulesets](#rulesets), [changesets](#changesets), [assistants](#assistants), and
+[rulesets](#rulesets), [changesets](#changesets), [journal](#journal), [assistants](#assistants), and
 [app data](#app-data) screens below.
 
 ## Shell
@@ -13,7 +13,7 @@ trigger, a create-entity trigger, fixed entries for Home, Explore, Query,
 [Advanced search](#advanced-search), Assistants when available, [Rulesets](#rulesets), which carries the number of rulesets whose anchor is
 deleted as a red count (a red dot when collapsed), and [Changesets](#changesets), which
 carries the number of submitted changesets of the lens as a grey count (a grey dot when
-collapsed), then a data section listing every entity type the lens exposes, each with
+collapsed), and [Journal](#journal), then a data section listing every entity type the lens exposes, each with
 its type colour, and beneath it, set apart by a line,
 [App data](#app-data). Below: the collapse control and a theme control cycling system → light →
 dark. While a changeset is pinned, a [bar](#changesets) runs above every page. Every
@@ -104,8 +104,8 @@ create action) and "nothing matches" (with a clear-filters action).
 
 Header: display label, type chip, the entity's identity when it has one, creation and
 update timestamps, and actions to add a
-relation, open the entity in the Explorer, and delete it behind a confirmation that states
-the relations will go with it. Above the label, a breadcrumb shows the entity's
+relation, open the entity in the Explorer, see its [History](#journal) and delete it behind a
+confirmation that states the relations will go with it. Above the label, a breadcrumb shows the entity's
 [hierarchy path](../capabilities/instance-data.md#the-path-read) from the path read —
 ancestors as links, the entity itself last and muted — and nothing for a hierarchy root.
 The rulesets whose anchor is the entity show as a chip after the type chip, "Anchor of"
@@ -296,6 +296,28 @@ every open tab follows a pin or a leave at once. While one is pinned:
   same child type, opening quick add under it. While the
   changeset is not the pinned one, the card says to work in it to extend it.
 - **A pinned changeset that is gone** is left, with a message that writes are live again.
+
+## Journal
+
+The ontology's [journal](../capabilities/journal.md) as the lens shows it. Entries, the open
+entry's objects and the open object's values stand side by side; the
+[address](client-contracts.md#deep-links) names what is open.
+
+- **Entries:** the newest first, each with its journal sequence number, time, note and number of
+  objects. "Show older entries" adds the next 50. Missing numbers are changes this lens does
+  not show.
+- **An entry:** its time and whole note, then its objects, 50 per page: created, updated or
+  deleted, the type, the name, and for an update the changed properties. A relation shows the
+  names of its two ends. Entries carry no names, so the page looks up the current ones of the
+  objects it shows; without one, as for a deleted entity, it shows the short id.
+- **An object:** each property before → after, "no value" where there was none. A long text
+  that changed is shown as a comparison with its unchanged parts folded, and scrolls in a box
+  of its own.
+- **History:** "History" on an [entity's page](#entity-detail) opens the page narrowed to that
+  entity and the relations at it. A line above the lists names the entity and leads back to
+  the whole journal.
+- **Off:** the page says that the journal of this ontology is off. The Studio's
+  [Settings](studio.md#settings) switch it on.
 
 ## Assistants
 

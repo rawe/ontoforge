@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Layers, Search, SearchX, Shapes, ShieldCheck } from 'lucide-react'
+import { ArrowLeftRight, Layers, Search, SearchX, Settings2, Shapes, ShieldCheck } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, Outlet, useParams } from 'react-router-dom'
 import { AssistantPanelHost, AssistantPanelToggle } from '@/assistants'
@@ -85,6 +85,7 @@ export function StudioLayout() {
             <NavItem to={`${base}/lenses`} label="Lenses" icon={Layers} collapsed={collapsed} />
             <NavItem to={`${base}/search`} label="Search" icon={Search} collapsed={collapsed} />
             <NavItem to={`${base}/transfer`} label="Transfer" icon={ArrowLeftRight} collapsed={collapsed} />
+            <NavItem to={`${base}/settings`} label="Settings" icon={Settings2} collapsed={collapsed} />
             {access.authentication && (
               <NavItem to={`${base}/access`} label="Access" icon={ShieldCheck} collapsed={collapsed} />
             )}

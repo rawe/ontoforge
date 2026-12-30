@@ -68,6 +68,11 @@ export class ApiError extends Error {
     return this.details?.code === 'APP_DATA_NOT_FOUND'
   }
 
+  /** A `JOURNAL_OFF` conflict: the ontology keeps no journal. */
+  get journalOff(): boolean {
+    return this.details?.code === 'JOURNAL_OFF'
+  }
+
   /** Search indices affected by a `CASCADE_REQUIRED` conflict, if present. */
   get affectedIndices(): string[] | undefined {
     const affected = this.details?.affectedIndices

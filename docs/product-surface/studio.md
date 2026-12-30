@@ -1,8 +1,8 @@
 # Studio screens
 
 The Studio is scoped wholesale to one ontology: its sidebar carries the ontology
-switcher and the surface switch beneath it, its navigation covers Schema, Lenses, Search
-and Transfer, with authentication on also [Access](README.md#signing-in), and everything it reads and writes belongs to the current ontology. Its
+switcher and the surface switch beneath it, its navigation covers Schema, Lenses, Search,
+Transfer and Settings, with authentication on also [Access](README.md#signing-in), and everything it reads and writes belongs to the current ontology. Its
 footer holds the theme control and the collapse control. Like the Workbench sidebar, it
 collapses to an icon rail whose entries name themselves on hover; both sidebars share one
 collapse preference. With a language model configured, an [AI panel](#ai-panel) beside every
@@ -10,7 +10,7 @@ Studio page holds the [Studio helper](../capabilities/studio-helper.md).
 
 Find [schema](#schema), [type pages](#type-page-classic-view), [lenses](#lenses),
 [lens detail](#lens-detail), [search](#search), the [index designer](#index-designer),
-[transfer](#transfer) and the [AI panel](#ai-panel) below.
+[transfer](#transfer), [settings](#settings) and the [AI panel](#ai-panel) below.
 
 ## Schema
 
@@ -334,6 +334,14 @@ Three operations, each with its own explanation. See
   current and are rebuilt one at a time from the [index designer](#index-designer). With
   no embedding provider configured there is nothing to rebuild: the action is disabled,
   with a note saying why.
+
+## Settings
+
+One section, **Journal**: whether the ontology keeps a [journal](../capabilities/journal.md),
+and "Retention in days", empty to keep every entry. The switch and the field change nothing by
+themselves; **Save** applies both. While the switch is set to turn a running journal off, the
+page warns that saving deletes all its entries for good and that numbering starts again at 1.
+A retention that is not a whole number from 1 is named at the field and cannot be saved.
 
 ## AI panel
 

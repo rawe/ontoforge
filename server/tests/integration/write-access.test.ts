@@ -379,6 +379,9 @@ describe("through a 'none' ruleset's URL (REST)", () => {
       ["POST /saved-queries/:queryKey/run", "/saved-queries/q1/run", {}],
       ["GET /search-profiles", "/search-profiles"],
       ["POST /search-profiles/:profileKey/run", "/search-profiles/p1/run", { query: "x" }],
+      ["GET /journal", "/journal"],
+      ["GET /journal/:seq", "/journal/1"],
+      ["GET /journal/:seq/objects/:objectId", `/journal/1/objects/${e.T1}`],
       ["POST /relations/:relationTypeKey", "/relations/assigned_to", { fromEntityId: e.T2, toEntityId: e.Kim }],
       ["GET /relations/:relationTypeKey", "/relations/has_task"],
       ["GET /relations/:relationTypeKey/:relationId", `/relations/has_task/${hasTask}`],
@@ -404,11 +407,14 @@ describe("through a 'none' ruleset's URL (REST)", () => {
 
   /** The reads this test server cannot serve: no saved query or search profile, no
    * embedding provider for the semantic saved-query search, no entity
-   * type with an identity. */
+   * type with an identity, a journal that is off. */
   const UNSERVED: Record<string, number> = {
     "GET /saved-queries/search": 422,
     "POST /saved-queries/:queryKey/run": 404,
     "POST /search-profiles/:profileKey/run": 404,
+    "GET /journal": 409,
+    "GET /journal/:seq": 409,
+    "GET /journal/:seq/objects/:objectId": 409,
     "GET /entities/:entityTypeKey/identity/:identity": 404,
     "GET /entities/:entityTypeKey/identity/:identity/path": 404,
     "GET /entities/:entityTypeKey/identity/:identity/documents/:propertyKey": 404,
@@ -417,7 +423,7 @@ describe("through a 'none' ruleset's URL (REST)", () => {
   };
   const VERBS = { write: "write directly", stage: "start or change a changeset", commit: "commit" } as const;
 
-  it("refuses the 10 writes, the 9 stage routes and the commit with 409; the 31 reads answer", async () => {
+  it("refuses the 10 writes, the 9 stage routes and the commit with 409; the 34 reads answer", async () => {
     const all = requests();
     expect(all.map(([route]) => route).sort()).toEqual(Object.keys(ROUTES).sort());
     const refused: string[] = [];
@@ -433,7 +439,7 @@ describe("through a 'none' ruleset's URL (REST)", () => {
       }
     }
     expect(refused).toHaveLength(20);
-    expect(all.length - refused.length).toBe(31);
+    expect(all.length - refused.length).toBe(34);
     // Nothing written, nothing staged, nothing started.
     expect((await rest("GET", `${ALL}/entities/task/${e.T1}`)).body.name).toBe("T1");
     expect((await rest("GET", `${ALL}/entities/task/${e.T1a1}`)).status).toBe(200);

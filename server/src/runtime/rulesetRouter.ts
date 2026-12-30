@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { getRuntimeStore } from "../core/ports.js";
 import { changesetRouter } from "./changesetRouter.js";
+import { journalRouter } from "./journalRouter.js";
 import { runtimeRouter } from "./router.js";
 import * as rulesets from "./rulesets.js";
 import { checkOperation, routeOperation } from "./writeAccess.js";
@@ -56,7 +57,7 @@ export const rulesetRouter: FastifyPluginAsyncZod = async (app) => {
 /**
  * The ruleset REST mirror, mounted at
  * `/api/ontologies/:ontologyKey/runtime/lenses/:lensKey/rulesets/:rulesetKey`:
- * the runtime and changeset routers, plus a root that mirrors `get_ruleset`. Every
+ * the runtime, changeset and journal routers, plus a root that mirrors `get_ruleset`. Every
  * request first checks ontology, lens and ruleset, in that order, so an
  * unknown ruleset is not found on reads too; then the route's operation
  * against the ruleset's write access (`writeAccess.ts`), before the route
@@ -94,4 +95,5 @@ export const rulesetRuntimeRouter: FastifyPluginAsyncZod = async (app) => {
   );
   await app.register(runtimeRouter);
   await app.register(changesetRouter, { prefix: "/changesets" });
+  await app.register(journalRouter, { prefix: "/journal" });
 };

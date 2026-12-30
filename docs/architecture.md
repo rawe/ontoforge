@@ -168,7 +168,7 @@ The registry — not any storage catalog — is the authoritative list of ontolo
 ontologies is a valid server state: a fresh server starts empty, nothing is auto-created
 at boot, and the last ontology is deletable. Deleting an ontology is one hard cascade
 over everything it contains — schema, lenses, saved queries, search profiles, runtime
-skills, assistants, instance data, rulesets, changesets, app data and search indices.
+skills, assistants, instance data, rulesets, changesets, app data, the journal and search indices.
 
 ## Logical data model
 
@@ -195,6 +195,7 @@ Per ontology. "Unique" here always means unique within the owning ontology.
 | Property definition | id, `key` unique within its owner | data type, required, default; owned by exactly one entity type or relation type |
 | Search index | id, unique `key` | kind (default, passage or custom), root entity type, definition, timestamps |
 | Search settings | one per ontology | keyword language set, managed indices switched off |
+| Journal settings | one per ontology | on or off, retention in days (optional); no part of the design |
 | Inclusion | lens + type, or lens + search index | a type inclusion's optional property allowlist; absent means all properties |
 | Agent config | lens + `key` | name, description, system prompt, tool allowlist, skill allowlist |
 | Saved query | lens + `key` | name, description, ordered steps, parameters, bindings |
@@ -219,6 +220,8 @@ lens key, can exist independently in two ontologies.
 | Staged object | changeset + the entity or relation id | kind, type key, action, a relation's ends, the identity it gives an entity, first touch |
 | Staged value | staged object + property key | the value, the before of an update |
 | App data record | collection + `key` | a JSON value of a client application; references nothing, and nothing references it |
+| Journal entry | journal sequence number | time, note (optional) |
+| Journal object | journal entry + the entity or relation id | kind, type key, action, a relation's ends, the changed properties' keys and values before and after; references nothing, so it outlives its object |
 | Chunk | internal | fragment of one document property, with its offset and length, kept as a passage entry |
 | Search entry | internal | one indexed text of one entity in one generation of a search index — its own fields, one relation, or one chunk |
 
@@ -321,6 +324,14 @@ never wait for each other; a design change waits for running writes, and writes 
 meanwhile wait for it. When the revision moved, the write loads the schema again,
 validates again and retries; a design that keeps moving, or a wait of more than five
 seconds for the design or a row, answers a conflict and nothing is written.
+
+**With the [journal](capabilities/journal.md) on, that transaction ends with its entry.** The
+adapter captures what the transaction changes, relations deleted along with their entity
+included, and the entry takes the next number as the last step before the commit. The
+counter stays locked until then: numbers have no gap and follow the commit order, and the
+writes of one ontology finish one after the other, across all servers. Everything else that
+may wait — rows, the identity check — comes before, so the counter closes no cycle of
+waiting writes. A design change writes no entry.
 
 [App data](capabilities/app-data.md) is no instance data: a write of it is validated against no
 schema, neither checks nor advances the revision, and waits only for other writes of the
@@ -530,8 +541,8 @@ targets but judge nothing. The staged objects are applied through the same store
 as the immediate path.
 
 **One connection.** A commit runs, like every data write, on a store bound to one
-database transaction: every operation of that store, and of the ruleset and changeset
-stores it hands out, uses the transaction's one connection, and taking a second connection
+database transaction: every operation of that store, and of the ruleset, changeset and
+journal stores it hands out, uses the transaction's one connection, and taking a second connection
 inside it is a programming error
 ([storage-adapters/](storage-adapters/contract.md#transactions)).
 
@@ -626,7 +637,11 @@ Ordered, and failure at any step prevents serving:
    model and keyword language sets — a changed model or language set starts its new
    generations here — then drains the queue. Its failures are logged
    and never prevent serving.
-6. Start both MCP servers.
+6. Start deleting expired [journal](capabilities/journal.md#retention) entries in the
+   background, now and every hour after. Every server process does so; in one ontology one of
+   them works at a time, and the others find nothing to do. No progress is remembered: after
+   a failure, which is logged, or a restart the next pass goes on where the journal begins.
+7. Start both MCP servers.
 
 With authentication on, neither the access database nor the provider is optional: either
 failing fails the boot, and nothing falls back to running without authentication
@@ -653,11 +668,12 @@ A stopping server — on SIGTERM or SIGINT — drains, then closes, once:
 2. Running requests and chat streams go on, for at most the configured drain period.
    The search worker stops alongside: it starts no further ontology and cancels its
    embedding requests; a batch it stops is not counted as failed but released, so the
-   next claim, in any process, takes it at once.
+   next claim, in any process, takes it at once. Deleting expired journal entries ends
+   after the portion it is at.
 3. Whatever still runs then is cut. A cut chat stream ends without a terminal event; its
    turn stores nothing and releases its lease.
-4. The app with its shared state, the worker, the providers and storage close, in that
-   order. A shutdown that stalls exits the process.
+4. The app with its shared state, the worker, the deletion of journal entries, the
+   providers and storage close, in that order. A shutdown that stalls exits the process.
 
 ## Configuration
 

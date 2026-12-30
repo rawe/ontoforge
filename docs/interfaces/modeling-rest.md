@@ -10,7 +10,7 @@ Find routes for [lenses](#lenses), [entity types](#entity-types),
 [scope inclusions](#scope-inclusions), [assistants](#agent-configurations),
 [saved queries](#saved-queries), [search profiles](#search-profiles),
 [runtime skills](#runtime-skills),
-[search indices](#search-indices), [schema proposals](#schema-proposals), or
+[search indices](#search-indices), [journal settings](#journal-settings), [schema proposals](#schema-proposals), or
 [schema-wide operations](#schema-wide-operations).
 
 ## Lenses
@@ -255,6 +255,23 @@ than the path. A taken key is a
 conflict. Replacing or deleting a managed index is a conflict — managed indices are only
 switched, in the search settings — and so is rebuilding a switched-off one. Deleting an
 index a lens includes without `cascade` answers `CASCADE_REQUIRED`.
+
+## Journal settings
+
+Whether the ontology keeps a journal, and for how long. Semantics:
+[capabilities/journal.md](../capabilities/journal.md#settings). The entries are
+[read through a lens](runtime-rest.md#journal).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/journal-settings` | Read `enabled` and `retentionDays` |
+| PUT | `/journal-settings` | Change either or both; an absent field stays as it is. Answers the settings now in force |
+
+**`{"enabled": false}` deletes every entry of the ontology at once and for good**, without
+asking back, and the numbers start again at 1 when the journal is switched on the next time.
+`retentionDays` is a whole number from 1, or null to keep every entry. A value already in
+force changes nothing. A change that waits too long for running writes answers
+`RESOURCE_CONFLICT` and may be sent again. The design revision stays.
 
 ## Schema proposals
 

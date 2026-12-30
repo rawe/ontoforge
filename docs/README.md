@@ -49,6 +49,7 @@ capability remains the home for what the feature means.
 | [ontology-lenses](capabilities/ontology-lenses.md) | Scoping a lens to part of an ontology's schema |
 | [instance-data](capabilities/instance-data.md) | Creating, reading and traversing entities and relations |
 | [app-data](capabilities/app-data.md) | App data — JSON records client applications keep beside an ontology: collections and keys, single writes and batches, listing, limits, who may read and write |
+| [journal](capabilities/journal.md) | The journal — numbered entries of every change to entities and relations: what they hold and guarantee, reading and following them, history of an element, switching on and off, retention |
 | [documents](capabilities/documents.md) | Long-text properties, stubs and partial edits |
 | [search](capabilities/search.md) | Literal matching and ranked search |
 | [search-indices](capabilities/search-indices.md) | What ranked search reads: indices, entries, managed and custom indices, cost preview and entry outline, generations and build status |

@@ -1,6 +1,14 @@
 import { useMemo } from 'react'
-import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
+import {
+  ENTRIES_PAGE_SIZE,
+  nameLookups,
+  namesOf,
+  OBJECTS_PAGE_SIZE,
+  olderBefore,
+  type EntityRef,
+} from '@/components/journal/journal'
 import { APP_DATA_PAGE_SIZE, nameProblem } from '@/lib/appData'
 import { displayLabel, nameProperties } from '@/lib/displayLabel'
 import { entityMatchText } from '@/lib/matchedVia'
@@ -197,6 +205,66 @@ export function useAppDataRecord(ontologyKey: string, lensKey: string, collectio
     queryFn: () => runtime.getAppDataRecord(ontologyKey, lensKey, collection, key),
     enabled: nameProblem('Collection', collection) === null && nameProblem('Key', key) === null,
   })
+}
+
+/** The journal's entries, newest first; each further page holds the older ones. With `objectId`, one entity's history. */
+export function useJournalEntries(ontologyKey: string, lensKey: string, objectId: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: qk.journal(ontologyKey, lensKey, 'entries', objectId),
+    queryFn: ({ pageParam }) =>
+      runtime.listJournal(ontologyKey, lensKey, { before: pageParam, limit: ENTRIES_PAGE_SIZE, objectId }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => olderBefore(page),
+    // Every write adds an entry, also those of other clients.
+    staleTime: 0,
+  })
+}
+
+/** One journal entry with a page of its objects; the shown page stays while the next loads. */
+export function useJournalEntry(
+  ontologyKey: string,
+  lensKey: string,
+  seq: number,
+  objectId: string | undefined,
+  offset: number,
+) {
+  const params = { limit: OBJECTS_PAGE_SIZE, offset, objectId }
+  return useQuery({
+    queryKey: qk.journal(ontologyKey, lensKey, 'entry', seq, params),
+    queryFn: () => runtime.getJournalEntry(ontologyKey, lensKey, seq, params),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  })
+}
+
+/** One object of a journal entry with its values before and after. */
+export function useJournalObject(ontologyKey: string, lensKey: string, seq: number, objectId: string | undefined) {
+  return useQuery({
+    queryKey: qk.journal(ontologyKey, lensKey, 'object', seq, objectId),
+    queryFn: () => runtime.getJournalObject(ontologyKey, lensKey, seq, objectId!),
+    enabled: objectId !== undefined,
+    staleTime: 0,
+  })
+}
+
+/**
+ * Entity id → current name, read with one OQL query per entity type. An
+ * entity that is gone, or whose lookup failed, has no entry.
+ */
+export function useEntityNames(
+  ontologyKey: string,
+  lensKey: string,
+  entities: readonly EntityRef[],
+): ReadonlyMap<string, string> {
+  const schema = useRuntimeSchema(ontologyKey, lensKey).data
+  const results = useQueries({
+    queries: nameLookups(entities, schema).map(({ type, ids, query }) => ({
+      // Below the type's entities: a write that renames one refreshes it.
+      queryKey: qk.entities(ontologyKey, lensKey, type, { names: ids }),
+      queryFn: () => runtime.runQuery(ontologyKey, lensKey, query),
+    })),
+  })
+  return namesOf(results.flatMap((result) => result.data?.results ?? []))
 }
 
 /**

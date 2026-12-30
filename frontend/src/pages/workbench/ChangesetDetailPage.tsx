@@ -26,7 +26,7 @@ import { useAccess } from '@/components/auth/useAccess'
 import { DocumentViewerDialog, type DocumentViewerTarget } from '@/components/DocumentViewerDialog'
 import { EmptyState } from '@/components/EmptyState'
 import { PageHeader } from '@/components/PageHeader'
-import { TypeChip } from '@/components/TypeChip'
+import { ObjectType } from '@/components/ObjectType'
 import { ChangesetNoteField } from '@/components/changesets/ChangesetNoteField'
 import { ChangesetStateChip } from '@/components/changesets/ChangesetStateChip'
 import { ChangesetExplainerButton } from '@/components/changesets/explainer/ChangesetExplainer'
@@ -349,16 +349,6 @@ export function ChangesetDetailPage() {
     discard.isPending ||
     objectActions.busy
 
-  const typeLabel = (object: StagedObjectView) => {
-    if (object.type === null) return undefined
-    const entityType = schema.data?.entityTypes.find((t) => t.key === object.type)
-    if (entityType !== undefined) {
-      return <TypeChip typeKey={entityType.key} displayName={entityType.displayName} size="sm" />
-    }
-    const relationType = schema.data?.relationTypes.find((t) => t.key === object.type)
-    return <span className="text-[12.5px] text-muted-foreground">{relationType?.displayName ?? object.type}</span>
-  }
-
   /** Opens the staged text of one of an entity's document values. */
   const viewDocument = (object: StagedObjectView, key: string) => {
     const property = schema.data?.entityTypes.find((t) => t.key === object.type)?.properties.find((p) => p.key === key)
@@ -593,7 +583,7 @@ export function ChangesetDetailPage() {
                 <StagedObjectCard
                   key={object.id}
                   object={object}
-                  type={typeLabel(object)}
+                  type={object.type === null ? undefined : <ObjectType schema={schema.data} typeKey={object.type} />}
                   frozen={!canStage ? READER_REASON : submitted ? FROZEN_REASON : null}
                   busy={busy}
                   onRemove={() =>

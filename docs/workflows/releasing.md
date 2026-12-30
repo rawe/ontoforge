@@ -48,13 +48,16 @@ The storage version is its own number, not the release version — see the
 and shares nothing with the DDL, so a major release can delete the steps without
 touching anything else.
 
-**A release that changes the PostgreSQL layout** (a table, column or index):
+**A release that changes the PostgreSQL layout** (a table, column, index, function or trigger):
 
 1. Change the ontology DDL — new storage is always created at the current layout.
-2. Add one upgrade step that only adds — tables, columns with a default, indexes — and
-   raise `STORAGE_VERSION` to it. Never edit a released step.
+2. Add one upgrade step that only adds — tables, columns with a default, indexes,
+   functions, triggers — and raise `STORAGE_VERSION` to it. Never edit a released step.
 3. `tests/integration/postgres/storage-version.test.ts` must still prove that upgraded
    storage equals freshly created storage.
+4. When it changes columns of `entity` or `relation`, check the trigger function
+   `journal_capture`, which reads them: PostgreSQL does not check a function's body then
+   ([how the journal is stored](../storage-adapters/postgresql.md#how-the-journal-is-stored)).
 
 **A major release clears the upgrade steps out:**
 
@@ -64,7 +67,10 @@ touching anything else.
 3. Freeze the oldest upgradable layout as SQL produced by the last release of the
    previous major line (`server/tests/fixtures/storage-<x.y.z>.sql`), delete the previous
    frozen layout, and start the upgrade test from the new one.
-4. Write what operators must do before booting the major release against existing
+4. A step that rewrites the contents of `entity` or `relation` disables their triggers for
+   it and starts every enabled journal anew: it deletes the entries, sets the counter to 0 and
+   leaves the journal on.
+5. Write what operators must do before booting the major release against existing
    storage into the release notes, under "Upgrading from <previous major>".
 
 ## Local Build

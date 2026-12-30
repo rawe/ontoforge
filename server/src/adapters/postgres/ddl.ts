@@ -315,6 +315,10 @@ export function ontologyDdlStatements(): string[] {
   CONSTRAINT app_data_pk PRIMARY KEY (collection, key)
 )`,
 
+  // --- Journal -------------------------------------------------------------
+
+  ...journalStatements(),
+
   // --- Changesets --------------------------------------------------------
 
   // What a commit of one lens will apply, staged over any time. Dies with
@@ -387,6 +391,123 @@ export function ontologyDdlStatements(): string[] {
   `INSERT INTO design_revision (ontology_id, revision)
   SELECT ontology_id, 1 FROM public.ontology WHERE namespace = current_schema()`,
 ];
+}
+
+/**
+ * The journal (`journalStore.ts`): its settings and counter, its entries,
+ * and the triggers that capture what a transaction changes in `entity` and
+ * `relation`. Every ontology has the triggers, disabled until its journal
+ * is switched on. Changing a column of `entity` or `relation` means
+ * checking `journal_capture`: PostgreSQL does not look inside it.
+ */
+function journalStatements(): string[] {
+  return [
+  // One row. `head` is the last sequence number given; taking the next one
+  // locks the row until COMMIT, so numbers follow the commit order.
+  `CREATE TABLE IF NOT EXISTS journal (
+  singleton      boolean NOT NULL DEFAULT true CONSTRAINT journal_pk PRIMARY KEY
+                         CONSTRAINT journal_singleton CHECK (singleton),
+  enabled        boolean NOT NULL DEFAULT false,
+  head           bigint  NOT NULL DEFAULT 0,
+  retention_days integer               -- NULL: entries are kept
+)`,
+  `INSERT INTO journal DEFAULT VALUES`,
+
+  // One row per transaction that changed instance data.
+  `CREATE TABLE IF NOT EXISTS journal_entry (
+  seq      bigint      CONSTRAINT journal_entry_pk PRIMARY KEY,
+  entry_id uuid        NOT NULL CONSTRAINT journal_entry_id_unique UNIQUE,  -- internal: known before seq is
+  at       timestamptz NOT NULL,
+  note     text
+)`,
+
+  // One row per entity or relation an entry names. The reference to the
+  // entry is checked at COMMIT: captured rows whose transaction wrote no
+  // entry fail it.
+  `CREATE TABLE IF NOT EXISTS journal_object (
+  entry_id   uuid   NOT NULL CONSTRAINT journal_object_entry_fk
+                    REFERENCES journal_entry (entry_id) ON DELETE CASCADE
+                    DEFERRABLE INITIALLY DEFERRED,
+  object_id  uuid   NOT NULL,   -- NO FK: the object may be deleted
+  kind       text   NOT NULL,   -- entity or relation
+  type_key   text   NOT NULL,
+  action     text   NOT NULL,   -- create, update or delete
+  from_id    uuid,              -- a relation's ends; NULL for an entity
+  to_id      uuid,
+  properties text[],            -- an update's changed keys, sorted, so that no list reads values
+  before     jsonb,             -- an update's changed values, a deleted object's all; NULL: created
+  after      jsonb,             -- as before; NULL: deleted
+  CONSTRAINT journal_object_pk PRIMARY KEY (entry_id, object_id)
+)`,
+  `CREATE INDEX IF NOT EXISTS journal_object_object_id_idx ON journal_object (object_id)`,
+  `CREATE INDEX IF NOT EXISTS journal_object_from_id_idx ON journal_object (from_id)`,
+  `CREATE INDEX IF NOT EXISTS journal_object_to_id_idx ON journal_object (to_id)`,
+
+  // Captures one statement's changes into the transaction's entry, whose id
+  // the transaction sets first; without one, `entry_id` stays NULL and the
+  // write fails. An object written more than once keeps one row, from its
+  // state before the transaction to its last; when nothing is left of the
+  // changes, no row. Keys starting with `_` are the server's own. `undone`
+  // names its rows in an array: joined, the planner, which expects few
+  // objects per entry, compares every object captured with every one written.
+  `CREATE FUNCTION journal_capture() RETURNS trigger LANGUAGE plpgsql AS $capture$
+DECLARE
+  entry uuid := nullif(current_setting('ontoforge.journal_entry', true), '');
+  ends text := CASE TG_TABLE_NAME WHEN 'relation' THEN 'r.from_id, r.to_id'
+                                  ELSE 'NULL::uuid AS from_id, NULL::uuid AS to_id' END;
+  written text := CASE TG_OP
+    WHEN 'INSERT' THEN 'SELECT r.id, r.type_key, %s, NULL::jsonb AS old, r.props AS new FROM new_rows r'
+    WHEN 'DELETE' THEN 'SELECT r.id, r.type_key, %s, r.props AS old, NULL::jsonb AS new FROM old_rows r'
+    ELSE 'SELECT r.id, r.type_key, %s, o.props AS old, r.props AS new
+            FROM new_rows r JOIN old_rows o ON o.id = r.id WHERE o.props <> r.props' END;
+BEGIN
+  EXECUTE format($statement$
+    WITH written AS (%s),
+    state AS (
+      SELECT w.id, w.type_key, w.from_id, w.to_id, w.new,
+             CASE e.action WHEN 'create' THEN NULL
+                           WHEN 'update' THEN (w.old - e.properties) || e.before
+                           WHEN 'delete' THEN e.before
+                           ELSE w.old END AS old
+        FROM written w LEFT JOIN journal_object e ON e.entry_id = $1 AND e.object_id = w.id),
+    net AS (
+      SELECT s.id, s.type_key, s.from_id, s.to_id, d.keys, d.before, d.after,
+             CASE WHEN s.old IS NULL AND s.new IS NULL THEN NULL
+                  WHEN s.old IS NULL THEN 'create'
+                  WHEN s.new IS NULL THEN 'delete'
+                  WHEN d.keys IS NOT NULL THEN 'update' END AS action
+        FROM state s CROSS JOIN LATERAL (
+          SELECT array_agg(key ORDER BY key COLLATE "C") AS keys,
+                 coalesce(jsonb_object_agg(key, o.value) FILTER (WHERE o.value IS NOT NULL), '{}') AS before,
+                 coalesce(jsonb_object_agg(key, n.value) FILTER (WHERE n.value IS NOT NULL), '{}') AS after
+            FROM jsonb_each(s.old) o FULL JOIN jsonb_each(s.new) n USING (key)
+           WHERE left(key, 1) <> '_' AND o.value IS DISTINCT FROM n.value) d),
+    undone AS (
+      DELETE FROM journal_object e
+       WHERE e.entry_id = $1 AND e.object_id = ANY (ARRAY(SELECT id FROM net WHERE action IS NULL)))
+    INSERT INTO journal_object (entry_id, object_id, kind, type_key, action, from_id, to_id, properties, before, after)
+    SELECT $1, id, $2, type_key, action, from_id, to_id,
+           CASE action WHEN 'update' THEN keys END,
+           CASE action WHEN 'create' THEN NULL ELSE before END,
+           CASE action WHEN 'delete' THEN NULL ELSE after END
+      FROM net WHERE action IS NOT NULL
+    ON CONFLICT (entry_id, object_id) DO UPDATE
+       SET action = EXCLUDED.action, properties = EXCLUDED.properties,
+           before = EXCLUDED.before, after = EXCLUDED.after
+  $statement$, format(written, ends)) USING entry, TG_TABLE_NAME;
+  RETURN NULL;
+END
+$capture$`,
+  ...["entity", "relation"].flatMap((table) => [
+    `CREATE TRIGGER ${table}_journal_insert AFTER INSERT ON ${table}
+  REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+    `CREATE TRIGGER ${table}_journal_update AFTER UPDATE ON ${table}
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+    `CREATE TRIGGER ${table}_journal_delete AFTER DELETE ON ${table}
+  REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION journal_capture()`,
+    `ALTER TABLE ${table} DISABLE TRIGGER USER`,   // every trigger but the foreign keys'
+  ]),
+  ];
 }
 
 /**
